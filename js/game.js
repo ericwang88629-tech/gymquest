@@ -29,19 +29,25 @@
     hit: { n: '直拳', c: 1, m: 1, lv: 1, d: '基本攻擊' }, smash: { n: '重擊', c: 3, m: 3.5, lv: 3, d: '比三次直拳更痛', skill: 1 },
     pierce: { n: '破甲', c: 2, m: 1.7, lv: 5, d: '打碎護盾', skill: 1, brk: 1 }, rush: { n: '全力連打', c: 5, m: 6.4, lv: 8, d: '最高單次傷害', skill: 1 }
   };
-  const REG = ['沙發平原', '拖延沼澤', '藉口山谷', '停滯冰原', '惰性王城'];
+  const REG = ['沙發平原', '拖延沼澤', '藉口山谷', '停滯冰原', '惰性王城', '不夜之城', '倦怠深海', '逞強火山', '永恆星殿'];
   const MON = [
     ['沙發史萊姆', 'leg', 'blob', '#5BB98C'], ['遙控器蝙蝠', 'pull', 'bat', '#7A6BB5'], ['棉被怪', 'push', 'ghost', '#7FA8D1'], ['賴床巨獸', 'leg', 'golem', '#B5794E'],
     ['拖延水母', 'core', 'ghost', '#4FB0B5'], ['通知蚊群', 'push', 'bat', '#A65B7C'], ['會議殭屍', 'pull', 'golem', '#7D9A5B'], ['加班魔像', 'push', 'golem', '#66738A'],
     ['明天再說精', 'pull', 'blob', '#D99A3C'], ['下雨天鬼', 'leg', 'ghost', '#5C86C4'], ['忘帶毛巾怪', 'core', 'blob', '#C97070'], ['沒時間巨龍', 'pull', 'dragon', '#C2543E'],
     ['平台期雪人', 'push', 'golem', '#9CC3D9'], ['比較心魔鏡', 'core', 'ghost', '#B09AD6'], ['三分鐘熱度狐', 'leg', 'bat', '#E08B3E'], ['停滯冰龍', 'leg', 'dragon', '#4C9BC9'],
-    ['懷疑騎士', 'pull', 'golem', '#8A7B9E'], ['半途而廢鬼', 'push', 'ghost', '#8E9AA6'], ['完美主義法師', 'core', 'ghost', '#C65E9A'], ['惰性魔王', 'leg', 'dragon', '#7B3F99']];
+    ['懷疑騎士', 'pull', 'golem', '#8A7B9E'], ['半途而廢鬼', 'push', 'ghost', '#8E9AA6'], ['完美主義法師', 'core', 'ghost', '#C65E9A'], ['惰性魔王', 'leg', 'dragon', '#7B3F99'],
+    ['滑手機夜貓', 'push', '', '#6C5BB0'], ['追劇電視怪', 'pull', '', '#8A5A3C'], ['霓虹章魚', 'core', '', '#E0559A'], ['熬夜吸血伯爵', 'leg', '', '#B9A3C9'],
+    ['健忘金魚', 'pull', '', '#F2873A'], ['橫著走螃蟹', 'leg', '', '#D9483A'], ['壓力河豚', 'push', '', '#E3B23C'], ['深海倦怠鯨', 'core', '', '#3F7CA8'],
+    ['生鏽槓片怪', 'leg', '', '#7C8790'], ['逞強岩漿人', 'core', '', '#C2502E'], ['痠痛仙人掌', 'pull', '', '#5FA65A'], ['過勞鳳凰', 'push', '', '#E8622C'],
+    ['重來沙漏', 'core', '', '#7E6BD0'], ['迷路太空人', 'leg', '', '#C9D3DE'], ['黑洞藉口', 'push', '', '#4B2E86'], ['永恆拖延神', 'pull', '', '#8468C9']];
+  const STG = MON.length;
   const ACH = [
     ['first', '第一步', '完成第一組', s => cnt(s).sets >= 1, 30], ['s1', '開張大吉', '完成第一份課表', s => cnt(s).sess >= 1, 50], ['s10', '十次了', '完成 10 份課表', s => cnt(s).sess >= 10, 150], ['s30', '老朋友', '完成 30 份課表', s => cnt(s).sess >= 30, 400],
     ['set100', '百組俱樂部', '累積 100 組', s => cnt(s).sets >= 100, 120], ['set500', '五百組傳說', '累積 500 組', s => cnt(s).sets >= 500, 500], ['c300', '心肺引擎', '有氧累積 300 分鐘', s => cnt(s).cardio >= 300, 150], ['c1000', '長路行者', '有氧累積 1000 分鐘', s => cnt(s).cardio >= 1000, 400],
     ['r10', '會休息的人', '恢復打卡 10 次', s => cnt(s).rest >= 10, 150], ['w4', '一個月不間斷', '連續達標 4 週', s => s.game.best >= 4, 300], ['w8', '完成一輪', '連續達標 8 週', s => s.game.best >= 8, 600], ['mini', '總比沒練好', '完成 1 次迷你訓練', s => s.sessions.some(x => x.done && x.mini), 60],
-    ['book', '圖鑑學者', '練過 12 種動作', s => cnt(s).kinds >= 12, 200], ['b1', '離開沙發', '擊敗賴床巨獸', s => stageTotal(s) > 3, 100], ['b3', '時間管理者', '擊敗沒時間巨龍', s => stageTotal(s) > 11, 300], ['b5', '打敗惰性', '擊敗惰性魔王', s => stageTotal(s) > 19, 800]];
-  const stageTotal = s => (s.game.round - 1) * 20 + s.game.stage;
+    ['book', '圖鑑學者', '練過 12 種動作', s => cnt(s).kinds >= 12, 200], ['b1', '離開沙發', '擊敗賴床巨獸', s => stageTotal(s) > 3, 100], ['b3', '時間管理者', '擊敗沒時間巨龍', s => stageTotal(s) > 11, 300], ['b5', '打敗惰性', '擊敗惰性魔王', s => stageTotal(s) > 19, 800],
+    ['b7', '深海歸來', '擊敗深海倦怠鯨', s => stageTotal(s) > 27, 900], ['b9', '時間的主人', '擊敗永恆拖延神', s => stageTotal(s) > 35, 1500], ['raid1', '並肩作戰', '完成 1 次連線共鬥', s => s.game.raids >= 1, 150], ['raid10', '最佳隊友', '完成 10 次連線共鬥', s => s.game.raids >= 10, 600]];
+  const stageTotal = s => (s.game.round - 1) * STG + s.game.stage;
 
   function cnt(s) {
     let sets = 0, sess = 0; const kinds = new Set();
@@ -57,7 +63,7 @@
 
   const freshGame = () => ({ lv: 1, xp: 0, gold: 60, stone: 3, essence: 0, energy: 3, snack: 0, tp: 0, stage: 0, round: 1, hp: null, shield: null,
     gear: Object.fromEntries(Object.keys(GEAR).map(k => [k, { lv: 0, rar: 0, gem: null }])), gems: { push: [0, 0, 0, 0, 0], pull: [0, 0, 0, 0, 0], leg: [0, 0, 0, 0, 0], core: [0, 0, 0, 0, 0] },
-    tal: Object.fromEntries(Object.keys(TAL).map(k => [k, 0])), pets: {}, pet: null, ach: {}, streak: 0, best: 0, guard: 1, wk: null, wkDone: false, wkChest: false, daily: null, kills: 0 });
+    tal: Object.fromEntries(Object.keys(TAL).map(k => [k, 0])), pets: {}, pet: null, ach: {}, streak: 0, best: 0, guard: 1, wk: null, wkDone: false, wkChest: false, daily: null, kills: 0, raids: 0, raidDay: null });
 
   const xpNeed = lv => 60 + lv * 25;
   function stats(s) {
@@ -109,7 +115,7 @@
     if (s.gated) s.cardio.filter(x => inW(x.date) && x.min >= 10).forEach(x => dd.add(x.date)); // 還沒問過醫師時，輕鬆走路也算達標
     return { days: dd.size, cardio: s.cardio.filter(x => inW(x.date)).reduce((a, x) => a + x.min, 0), groups: ['push', 'pull', 'leg'].filter(g => gs.has(g)).length, rest: s.rests.filter(inW).length };
   };
-  const weekGoal = s => Math.max(2, Math.min(4, +s.profile.days || 3));
+  const weekGoal = s => Math.max(2, Math.min(5, +s.profile.days || 3));
   function tick(s, today) { // 跨週結算
     const g = s.game, wk = wkey(today), msg = [];
     if (!g.wk) { g.wk = wk; return msg; }
@@ -163,10 +169,14 @@
     if (g.hp <= 0) {
       res.dead = true; res.mon = m; g.kills++;
       res.loot = gain(s, { gold: m.boss ? 90 : 35, stone: m.boss ? 5 : 2, essence: m.boss ? 3 : 0, snack: 1, xp: m.boss ? 40 : 15, gem: m.weak, gemN: m.boss ? 2 : 1 });
-      g.stage++; if (g.stage >= 20) { g.stage = 0; g.round++; res.round = true; } g.hp = null; ensure(s);
+      g.stage++; if (g.stage >= STG) { g.stage = 0; g.round++; res.round = true; } g.hp = null; ensure(s);
     }
     return res;
   }
+  // ---- 連線共鬥：獎勵每天一次，避免為了刷獎勵久坐 ----
+  const raidPower = s => { const st = stats(s); return Math.round(st.base * (1 + st.atk) * 1.15); };
+  function raidHit(s, id, crit) { const k = SKILLS[id], st = stats(s); return Math.round(st.base * k.m * (1 + st.atk) * (k.skill ? 1 + st.skill : 1) * (crit ? 1.35 * (1 + st.crit) : 1)); }
+  function raidReward(s, today) { const g = s.game, first = g.raidDay !== today; g.raids++; g.raidDay = today; return Object.assign(gain(s, first ? { gold: 120, stone: 6, essence: 2, snack: 3, xp: 40 } : { gold: 10 }), { first }); }
   // ---- 強化 ----
   const MAXLV = 20, gearCap = e => 4 + e.rar * 4;           // 普通 +4 … 傳說 +20
   const upCost = e => ({ gold: 15 + e.lv * 24, stone: 1 + Math.floor(e.lv * .7) });
@@ -187,5 +197,5 @@
   const achState = s => ACH.map(([id, n, d, ok, gold]) => ({ id, n, d, gold, ok: !!ok(s), got: !!s.game.ach[id] }));
   function claimAch(s, id) { const a = achState(s).find(a => a.id === id); if (!a || !a.ok || a.got) return null; s.game.ach[id] = 1; return gain(s, { gold: a.gold, stone: 2 }); }
 
-  window.Game = { CAP, RAR, GEAR, GEMS, TAL, PETS, SKILLS, REG, MON, MAXLV, cnt, dkey, parse, addD, wkey, diff, freshGame, xpNeed, stats, gain, onSet, onSession, onCardio, onRest, weekInfo, weekGoal, tick, checkWeek, chestContent, openChest, daily, claimDaily, monster, ensure, element, attack, gearCap, upCost, rarCost, upgrade, promote, FORGE, forge, socket, unsocket, merge, talent, resetTal, petCost, feed, unlocks, achState, claimAch, stageTotal };
+  window.Game = { STG, raidPower, raidHit, raidReward, CAP, RAR, GEAR, GEMS, TAL, PETS, SKILLS, REG, MON, MAXLV, cnt, dkey, parse, addD, wkey, diff, freshGame, xpNeed, stats, gain, onSet, onSession, onCardio, onRest, weekInfo, weekGoal, tick, checkWeek, chestContent, openChest, daily, claimDaily, monster, ensure, element, attack, gearCap, upCost, rarCost, upgrade, promote, FORGE, forge, socket, unsocket, merge, talent, resetTal, petCost, feed, unlocks, achState, claimAch, stageTotal };
 })();

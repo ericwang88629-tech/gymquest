@@ -19,7 +19,7 @@
     let q;
     if (ex.poseFn) q = ex.poseFn(p * Math.PI * 2);
     else { q = {}; for (const k in ex.pose[0]) q[k] = lerp(ex.pose[0][k], ex.pose[1][k], p); }
-    const j = { hip: q.hip, sho: at(q.hip, q.t, LEN.torso) };
+    const j = { hip: q.hip, toe: q.toe, sho: at(q.hip, q.t, LEN.torso) };
     j.head = at(j.sho, q.t, 19);
     const limb = (root, tgt, a1, a2, l1, l2, s) => tgt ? ik(root, tgt, l1, l2, s) : (() => { const m = at(root, a1, l1); return [m, at(m, a2, l2)]; })();
     [j.knee, j.foot] = limb(j.hip, q.foot, q.th, q.sh, LEN.th, LEN.sh, q.kb);
@@ -35,7 +35,7 @@
     const n = [u[1] * side, -u[0] * side], P = t => [A[0] + u[0] * d * t + n[0] * off, A[1] + u[1] * d * t + n[1] * off];
     return `<polyline points="${f(P(t0))} ${f(P(t1))}" class="mus" stroke="${col}" stroke-width="${w}"/>`;
   }
-  const toe = (k, ft) => { const a = Math.atan2(ft[1] - k[1], ft[0] - k[0]) / R - 90; return at(ft, a, 13); };
+  const toe = (k, ft, fixed) => { if (fixed) return fixed; const a = Math.atan2(ft[1] - k[1], ft[0] - k[0]) / R - 90; return at(ft, a, 13); };
   function muscles(j, ms, col) {
     const M = {
       quad: () => patch(j.hip, j.knee, 1, .22, .85, 4, 9, col), ham: () => patch(j.hip, j.knee, -1, .25, .88, 4, 9, col),
@@ -51,19 +51,19 @@
     let far = '';
     if (j.foot2) far += bone([j.hip, j.knee2, j.foot2, toe(j.knee2, j.foot2)], 11, 'bd far');
     if (j.hand2) far += bone([j.sho, j.elb2, j.hand2], 8, 'bd far');
-    return `<g class="eq">${ex.eq(j, p)}</g>${far}${bone([j.hip, j.knee, j.foot, toe(j.knee, j.foot)], 13)}${bone([j.hip, j.sho], 20)}${muscles(j, body, col)}<circle cx="${j.head[0]}" cy="${j.head[1]}" r="11" class="hd"/>${bone([j.sho, j.elb, j.hand], 10)}${muscles(j, arm, col)}`;
+    return `<g class="eq">${ex.eq(j, p)}</g>${far}${bone([j.hip, j.knee, j.foot, toe(j.knee, j.foot, j.toe)], 13)}${bone([j.hip, j.sho], 20)}${muscles(j, body, col)}<circle cx="${j.head[0]}" cy="${j.head[1]}" r="11" class="hd"/>${bone([j.sho, j.elb, j.hand], 10)}${muscles(j, arm, col)}`;
   }
   function front(ex, p) {
     const q = { ua: lerp(ex.pose[0].ua, ex.pose[1].ua, p), fa: lerp(ex.pose[0].fa, ex.pose[1].fa, p) }, cx = 130, col = mix(p);
     const s1 = [cx + 19, 52], s2 = [cx - 19, 52], e1 = at(s1, q.ua, 28), h1 = at(e1, q.fa, 26), mir = P => [2 * cx - P[0], P[1]];
     const j = { hand: h1, hand2: mir(h1) };
-    return `${bone([[cx + 9, 100], [cx + 14, 140], [cx + 15, 178]], 13)}${bone([[cx - 9, 100], [cx - 14, 140], [cx - 15, 178]], 13)}<path d="M${cx - 20} 48 H${cx + 20} L${cx + 13} 102 H${cx - 13}Z" class="bdf"/><circle cx="${cx}" cy="28" r="11" class="hd"/>${bone([s1, e1, h1], 10)}${bone([s2, mir(e1), mir(h1)], 10)}<circle cx="${s1[0]}" cy="${s1[1]}" r="8" fill="${col}"/><circle cx="${s2[0]}" cy="${s2[1]}" r="8" fill="${col}"/><g class="eq">${ex.eq(j)}</g>`;
+    return `${bone([[cx + 9, 100], [cx + 14, 140], [cx + 15, 178]], 13)}${bone([[cx - 9, 100], [cx - 14, 140], [cx - 15, 178]], 13)}<path d="M${cx - 20} 48 H${cx + 20} L${cx + 13} 102 H${cx - 13}Z" class="bdf"/><circle cx="${cx}" cy="28" r="11" class="hd"/>${bone([s1, e1, h1], 10)}${bone([s2, mir(e1), mir(h1)], 10)}${ex.m.includes('chest') ? `<ellipse cx="${cx - 9}" cy="64" rx="8" ry="9" fill="${col}"/><ellipse cx="${cx + 9}" cy="64" rx="8" ry="9" fill="${col}"/>` : `<circle cx="${s1[0]}" cy="${s1[1]}" r="8" fill="${col}"/><circle cx="${s2[0]}" cy="${s2[1]}" r="8" fill="${col}"/>`}<g class="eq">${ex.eq(j)}</g>`;
   }
   window.Figure = {
     solve, LEN,
     svg(ex, p, marks) {
       const mk = marks ? ex.setup.map((s, i) => `<g class="mk"><circle cx="${s[1][0]}" cy="${s[1][1]}" r="9"/><text x="${s[1][0]}" y="${s[1][1] + 4}">${i + 1}</text></g>`).join('') : '';
-      return `<line x1="14" y1="187" x2="246" y2="187" class="gr"/>${ex.front ? front(ex, p) : side(ex, p)}${mk}`;
+      return `<line x1="14" y1="${ex.gy || 187}" x2="246" y2="${ex.gy || 187}" class="gr"/>${ex.front ? front(ex, p) : side(ex, p)}${mk}`;
     }
   };
 })();

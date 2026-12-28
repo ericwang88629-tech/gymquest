@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com https://0.peerjs.com wss://0.peerjs.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
 <title>重訓打怪手冊</title>
 <meta name="description" content="動作圖解、客製課表與打怪升級的重訓紀錄 App">
 <meta name="theme-color" content="#E6ECEE" media="(prefers-color-scheme: light)">
@@ -23,13 +23,19 @@
 <nav id="nav" aria-label="主選單"></nav>
 <div id="rest" role="timer"></div>
 <div id="sheet" role="dialog" aria-modal="true"><div></div></div>
+<div id="upd" role="status"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="js/version.js"></script>
 <script src="js/exercises.js"></script>
+<script src="js/exercises2.js"></script>
 <script src="js/figure.js"></script>
 <script src="js/health.js"></script>
+<script src="js/plan.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/art.js"></script>
+<script src="js/art2.js"></script>
+<script src="js/online.js"></script>
 <script src="js/store.js"></script>
 <script src="js/app.js"></script>
 </body>

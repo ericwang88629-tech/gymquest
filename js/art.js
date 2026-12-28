@@ -94,5 +94,5 @@
     xp: 'M5 15 L12 8 L19 15 M5 20 L12 13 L19 20', check: 'M5 12 L10 17 L19 7', moon: 'M19 14 A8 8 0 1 1 10 5 A7 7 0 0 0 19 14Z', run: 'M14 4 a1.6 1.6 0 1 0 .01 0 M7 10 L12 8 L15 12 L19 12 M12 8 L10 14 L14 17 L13 21 M10 14 L8 18 L4 18', lock: 'M6 11 H18 V20 H6Z M8.5 11 V8 a3.5 3.5 0 0 1 7 0 V11', play: 'M7 4 L20 12 L7 20Z', pause: 'M8 5 V19 M16 5 V19'
   };
   const ic = (k, c = '') => `<svg viewBox="0 0 24 24" class="ic ${c}" aria-hidden="true"><path d="${I[k]}"/></svg>`;
-  window.Art = { RC, mon, hero, pet, scene, ic };
+  window.Art = { RC, mon, hero, pet, scene, ic, _: { P, C, E, RR, G, sh, eyes, fang, clock, hill, M, BG } };
 })();
