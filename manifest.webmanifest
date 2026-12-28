@@ -1,0 +1,19 @@
+{
+  "name": "重訓打怪手冊",
+  "short_name": "打怪手冊",
+  "description": "動作圖解、客製課表與打怪升級的重訓紀錄 App",
+  "lang": "zh-Hant",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#E6ECEE",
+  "theme_color": "#E6ECEE",
+  "categories": ["health", "fitness", "games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

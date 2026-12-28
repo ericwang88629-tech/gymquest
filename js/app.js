@@ -1,0 +1,324 @@
+(function () {
+  const $ = q => document.querySelector(q), { ic } = Art, G = Game;
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fx = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toString(), clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+  let S = Store.load(), tab = 'home', gearTab = 'gear', libF = 'all', A = null, P = null, saveOk = true, ob = null;
+  const today = () => G.dkey();
+  const inApp = () => !!window.Capacitor || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+
+  // ---------- 基礎 ----------
+  function save() { const ok = Store.save(S); if (!ok && saveOk) toast('存檔失敗：瀏覽器空間不足或是私密模式，請先匯出備份'); saveOk = ok; }
+  function toast(t) { const d = document.createElement('div'); d.textContent = t; $('#toast').append(d); while ($('#toast').children.length > 3) $('#toast').firstChild.remove(); setTimeout(() => d.remove(), 3200); }
+  const NM = { xp: '經驗', gold: '金幣', stone: '強化石', essence: '精華', energy: '鬥氣', snack: '點心' };
+  function sum(...rs) { const o = {}; rs.flat().filter(Boolean).forEach(r => { for (const k in NM) if (r[k]) o[k] = (o[k] || 0) + r[k]; o.up = (o.up || 0) + (r.up || 0); if (r.gem) (o.gems = o.gems || {})[r.gem] = (o.gems[r.gem] || 0) + r.gemN; }); return o; }
+  const lootText = o => [...Object.keys(NM).filter(k => o[k]).map(k => `${NM[k]} +${o[k]}`), ...Object.keys(o.gems || {}).map(k => `${G.GEMS[k].n} +${o.gems[k]}`)].join('、');
+  const lootHtml = o => `<div class="res">${Object.keys(NM).filter(k => o[k]).map(k => `<span>${ic(k, 's')}${NM[k]} +${o[k]}</span>`).join('')}${Object.keys(o.gems || {}).map(k => `<span>${gem(k)}${G.GEMS[k].n} +${o.gems[k]}</span>`).join('')}</div>`;
+  const GC = { push: '#D9483A', pull: '#3C7FC0', leg: '#E3A82B', core: '#35A07A' };
+  const gem = t => `<i class="gem" style="background:${GC[t]}"></i>`;
+  function after() { // 每次有進度後的共同檢查
+    if (G.checkWeek(S)) toast(`本週目標達成，連續 ${S.game.streak} 週。週寶箱可以開了`);
+    G.unlocks(S).forEach(n => toast(`新夥伴加入：${n}`)); save();
+  }
+  let ac;
+  function beep(f = 880, t = .18) { if (S.set.sound) try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.18, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + t); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + t); } catch (e) { } }
+  const buzz = p => { if (S.set.vib && navigator.vibrate) try { navigator.vibrate(p); } catch (e) { } };
+  let wl; async function wake(on) { try { if (on && navigator.wakeLock && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => wl = null); } else if (!on && wl) { await wl.release(); wl = null; } } catch (e) { } }
+
+  function refresh() {
+    if (!S.profile) { A = P = null; return; }
+    A = Health.assess(S.profile); S.gated = A.gated; P = Health.program(S.profile, A, week());
+  }
+  const week = () => (((Math.floor(G.diff(G.wkey(S.start), today()) / 7) % 8) + 8) % 8) + 1;
+  const planOf = i => P.list[((i % P.list.length) + P.list.length) % P.list.length];
+
+  // ---------- 面板（支援 Android 返回鍵） ----------
+  let sheetOn = false, sheetLock = false, lastFocus;
+  function sheet(title, html, opt = {}) {
+    if (!sheetOn) { lastFocus = document.activeElement; history.pushState({ sheet: 1 }, ''); }
+    sheetOn = true; sheetLock = !!opt.lock;
+    const el = $('#sheet'); el.classList.add('on'); el.setAttribute('aria-label', title); document.body.style.overflow = 'hidden';
+    el.firstElementChild.innerHTML = `<div class="shh"><h2>${esc(title)}</h2>${opt.lock ? '' : `<button class="xb" data-a="close" aria-label="關閉">${ic('x')}</button>`}</div>${html}`;
+    el.firstElementChild.scrollTop = 0; const b = el.querySelector('button'); if (b) b.focus({ preventScroll: true }); figs();
+  }
+  function hideSheet() { if (!sheetOn) return; sheetOn = false; sheetLock = false; $('#sheet').classList.remove('on'); $('#sheet').firstElementChild.innerHTML = ''; document.body.style.overflow = ''; if (lastFocus && lastFocus.isConnected) lastFocus.focus({ preventScroll: true }); render(1); }
+  function close() { if (!sheetOn) return; const had = history.state && history.state.sheet; hideSheet(); if (had) history.back(); }
+  addEventListener('popstate', () => { if (sheetOn) hideSheet(); });
+
+  // ---------- 圖解動畫 ----------
+  let anim = [];
+  function figs() {
+    anim = [...document.querySelectorAll('svg[data-fig]')].filter(e => e.closest('#sheet') || !sheetOn).map(el => ({ el, x: ALLX[el.dataset.fig], p: 0, on: !matchMedia('(prefers-reduced-motion:reduce)').matches, t0: performance.now(), rg: el.parentElement.querySelector('input[type=range]') }));
+    anim.forEach(f => draw(f, 0));
+  }
+  function draw(f, p) { f.p = p; f.el.innerHTML = Figure.svg(f.x, p, true); if (f.rg && f.on) f.rg.value = Math.round(p * 100); }
+  function loop(t) {
+    anim.forEach(f => { if (!f.on || !f.el.isConnected) return; const k = ((t - f.t0) % 4200) / 4200; draw(f, f.x.cyc ? (t - f.t0) % 1800 / 1800 : k < .38 ? ease(k / .38) : k < .48 ? 1 : ease(1 - (k - .48) / .52)); });
+    if (aim.on && $('.aim .n')) { const c = (t % aim.T) / aim.T; aim.v = c < .5 ? c * 2 : 2 - c * 2; $('.aim .n').style.left = aim.v * 100 + '%'; }
+    requestAnimationFrame(loop);
+  }
+  const ease = k => k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2, aim = { on: false, v: 0, T: 1700 };
+  const figBlock = id => `<div><svg class="fig" viewBox="0 0 260 200" data-fig="${id}" role="img" aria-label="${ALLX[id].n}動作圖解"></svg><div class="row"><button class="btn s" data-a="fplay" aria-label="播放或暫停">${ic('pause')}</button><input type="range" min="0" max="100" value="0" aria-label="動作位置" data-r="fig"></div><div class="row sp sm b"><span class="teal">拉伸</span><span class="red">出力</span></div></div>`;
+  const exInfo = id => { const x = ALLX[id]; return `<div class="feel a"><b class="teal">拉伸時</b><br>${x.stretch}</div><div class="feel b2"><b class="red">出力時</b><br>${x.squeeze}</div><h3 class="mt">調整步驟</h3><ol class="steps">${x.setup.map(s => `<li><b>${s[0]}</b>：${s[2]}</li>`).join('')}</ol><h3 class="mt">感覺不對時</h3><p>${x.fix}</p><h3 class="mt">常見錯誤</h3><p>${x.wrong.join('、')}</p>`; };
+
+  // ---------- 今日 ----------
+  function vHome() {
+    const g = S.game, wi = G.weekInfo(S, g.wk), goal = G.weekGoal(S), next = planOf(S.next), qs = G.daily(S, today()), wk0 = g.wk;
+    const doneToday = S.sessions.some(x => x.done && x.date === today()), rested = S.rests.includes(today());
+    let run = 0; for (let d = today(), i = 0; i < 7; i++, d = G.addD(d, -1)) { if (S.sessions.some(x => x.date === d && x.sets.length)) run++; else if (i) break; }
+    const days = '一二三四五六日'.split('').map((n, i) => { const d = G.addD(wk0, i), t = S.sessions.some(x => x.done && x.date === d), c = S.cardio.some(x => x.date === d), r = S.rests.includes(d); return `<div>${n}<b class="${t ? 't' : c ? 'c' : r ? 'r' : ''} ${d === today() ? 'now' : ''}" aria-label="${d}${t ? ' 重訓' : c ? ' 有氧' : r ? ' 恢復' : ''}">${t ? ic('check', 's') : c ? ic('run', 's') : r ? ic('moon', 's') : G.parse(d).getDate()}</b></div>`; }).join('');
+    const main = S.active ? `<div class="card"><h2>訓練進行中</h2><p class="sub mt6">紀錄都還在，隨時可以接著做。</p><button class="btn r w mt" data-a="resume">繼續訓練</button></div>`
+      : A.gated ? `<div class="card warn"><h2>先問過醫師再開始重訓</h2><p class="mt6">你勾選了需要留意的健康狀況。取得醫師同意前，先用輕鬆走路和恢復打卡累積進度，這些也算每週目標。</p><button class="btn p w mt" data-a="cardio" data-x="brisk">記錄輕鬆走路</button><button class="lnk" data-a="cleared">醫師已同意我做重訓</button></div>`
+        : `<div class="card"><div class="row sp"><h2>${doneToday ? '今天練完了' : next.name}</h2><span class="tag">第 ${week()} 週</span></div><p class="sub mt6">${doneToday ? '下一份是「' + next.name + '」。同一天的第二份課表不會再給獎勵，好好休息。' : P.phase + `。每組留 ${P.rir} 下餘力。`}</p>
+          ${doneToday ? '' : `<p class="mt6 sm">${next.items.map(i => EX[i.x].n).join('、')}</p>`}
+          <button class="btn ${doneToday ? '' : 'r'} w mt" data-a="start">${doneToday ? '仍要再練一份' : '開始訓練'}</button>${doneToday ? '' : `<div class="row mt6"><button class="btn w s" data-a="mini">10 分鐘迷你版</button><button class="btn w s" data-a="swap">換一份課表</button></div>`}</div>`;
+    return `<div class="row"><div>${Art.hero(g)}</div><div class="g1"><h1>${esc(S.profile.name || '勇者')}</h1><div class="row sp sm mt6"><b>等級 ${g.lv}</b><span class="sub num">${g.xp} / ${G.xpNeed(g.lv)}</span></div><div class="bar xp"><i style="width:${g.xp / G.xpNeed(g.lv) * 100}%"></i></div><div class="res mt6 num"><span>${ic('energy', 's')}鬥氣 ${g.energy}</span><span>${ic('gold', 's')}${g.gold}</span><span>${ic('stone', 's')}${g.stone}</span></div></div></div>
+      ${main}
+      ${run >= 3 && !rested ? `<div class="hint">你已經連續 ${run} 天重訓。今天做恢復打卡，也有鬥氣和夥伴點心。</div>` : ''}
+      <div class="sec row sp"><h2>本週 ${wi.days} / ${goal} 天</h2><span class="sub">連續 ${g.streak} 週${g.guard ? ` · 護符 ${g.guard}` : ''}</span></div><div class="wk mt6">${days}</div>
+      <div class="row mt"><div class="g1"><div class="row sp sm"><span>有氧</span><span class="num">${wi.cardio} / ${P.cardioMin} 分鐘</span></div><div class="bar"><i style="width:${Math.min(100, wi.cardio / P.cardioMin * 100)}%"></i></div></div></div>
+      ${g.wkDone && !g.wkChest ? `<button class="btn p w mt" data-a="chest">開啟週寶箱</button>` : `<p class="sub mt">${g.wkChest ? '本週寶箱已領取。' : `練滿 ${goal} 天可以開週寶箱：` + lootText(G.chestContent(S))}</p>`}
+      <div class="row mt"><button class="btn w" data-a="cardio">記錄有氧</button><button class="btn w" data-a="rest" ${rested ? 'disabled' : ''}>${rested ? '已恢復打卡' : '恢復打卡'}</button></div>
+      <h2 class="sec">今日任務</h2><div class="stack">${qs.map(q => `<div class="li"><span class="tick ${q.ok ? 'on' : ''}">${ic('check', 's')}</span><span class="g1">${q.n}</span>${q.got ? '<span class="sub">已領</span>' : `<button class="btn s" data-a="daily" data-id="${q.id}" ${q.ok ? '' : 'disabled'}>領取</button>`}</div>`).join('')}</div>`;
+  }
+
+  // ---------- 訓練 ----------
+  const sess = () => S.active && S.sessions.find(x => x.id === S.active.id);
+  function lastOf(id, not) { for (let i = S.sessions.length - 1; i >= 0; i--) { const x = S.sessions[i]; if (x.id === not) continue; const a = x.sets.filter(y => y.x === id); if (a.length) return { date: x.date, sets: a }; } return null; }
+  let inp = {}, editing = null;
+  function defaults(it) {
+    const x = EX[it.x], cur = sess().sets.filter(y => y.x === it.x), l = lastOf(it.x, S.active.id), n = l && Health.nextLoad(l.sets, it.reps[1], P.rir), c = cur[cur.length - 1];
+    return { w: c ? c.w : n ? n.w : 0, r: c ? c.r : it.reps[0], rir: 2, bw: x.bw };
+  }
+  function vTrain() {
+    const a = S.active, s = sess(), it = a.items[a.cur], x = EX[it.x], ds = s.sets.filter(y => y.x === it.x), l = lastOf(it.x, a.id), n = l && Health.nextLoad(l.sets, it.reps[1], P.rir), u = x.time ? '秒' : '下';
+    if (!inp[it.x]) inp[it.x] = defaults(it); const v = inp[it.x], full = ds.length >= it.sets && editing === null;
+    const adv = !l ? (x.bw ? '第一次做：先求動作穩定。' : `第一次做：選一個做完 ${it.reps[0]} 下，還能再做 3 下以上的重量。`) : n && n.up ? `上次全部達標，今天可以試 ${n.w} 公斤。` : n && n.down ? `上次有點吃力，今天先用 ${n.w} 公斤把動作做穩。` : `上次：${l.sets.map(y => (y.w ? y.w + ' 公斤 ' : '') + y.r + ' ' + u).join('、')}`;
+    return `<div class="row sp"><div><h1>${x.n}</h1><p class="sub">${x.mt}${x.note ? ' · ' + x.note : ''}</p></div><button class="btn s" data-a="leave">離開</button></div>
+      <div class="exn">${a.items.map((i, k) => { const c = s.sets.filter(y => y.x === i.x).length; return `<button data-a="goto" data-i="${k}" class="${k === a.cur ? 'on' : ''} ${c >= i.sets ? 'dn' : ''}">${EX[i.x].n} ${c}/${i.sets}</button>`; }).join('')}</div>
+      <div class="mt">${figBlock(it.x)}</div><button class="lnk" data-a="info" data-x="${it.x}">調整步驟與發力感受</button>
+      <div class="card"><div class="row sp"><h2>${editing !== null ? '修改第 ' + (editing + 1) + ' 組' : full ? '這個動作完成了' : `第 ${ds.length + 1} 組，共 ${it.sets} 組`}</h2><span class="tag">${it.reps[0]}–${it.reps[1]} ${u}</span></div><p class="sm mt6">${adv}</p>
+        ${full ? '' : `<div class="two">${step('w', x.bw ? '加重（公斤）' : '重量（公斤）', v.w)}${step('r', x.time ? '秒數' : '次數', v.r)}</div><p class="sm b mt">做完還能再做幾下？</p><div class="chips mt6">${[[0, '到極限'], [1, '1 下'], [2, '2–3 下'], [4, '4 下以上']].map(o => `<button class="chip" data-a="rir" data-v="${o[0]}" aria-pressed="${v.rir === o[0]}">${o[1]}</button>`).join('')}</div>
+        <button class="btn r w mt" data-a="set">${editing !== null ? '儲存修改' : '完成這一組'}</button>`}
+        ${full && a.cur < a.items.length - 1 ? '<button class="btn p w mt" data-a="nextx">下一個動作</button>' : ''}
+        <div class="mt">${ds.map((y, k) => `<div class="dset"><span class="tick on">${ic('check', 's')}</span><span class="g1 num">${y.w ? y.w + ' 公斤 × ' : ''}${y.r} ${u}</span><button class="btn s" data-a="edit" data-i="${k}">修改</button></div>`).join('')}</div></div>
+      <button class="btn ${a.items.every(i => s.sets.filter(y => y.x === i.x).length >= i.sets) ? 'r' : ''} w mt" data-a="finish">結束訓練</button><button class="lnk red" data-a="stop">身體不舒服？先看這裡</button>`;
+  }
+  const step = (k, n, v) => `<label class="mt sm b">${n}<span class="stp"><button data-a="st" data-k="${k}" data-d="-1" aria-label="減少">−</button><input class="num" inputmode="decimal" data-n="${k}" value="${v}" aria-label="${n}"><button data-a="st" data-k="${k}" data-d="1" aria-label="增加">+</button></span></label>`;
+  function begin(mini) {
+    const t = planOf(S.next); let items = t.items.map(i => ({ x: i.x, sets: i.sets, reps: i.reps }));
+    if (mini) { const seen = new Set(); items = items.filter(i => { const k = EX[i.x].g; if (seen.has(k) || k === 'core') return false; seen.add(k); return true; }).slice(0, 3); while (items.length < 3) { const m = t.items.find(i => !items.some(j => j.x === i.x)); if (!m) break; items.push({ ...m }); } items.forEach(i => i.sets = 1); }
+    const id = Date.now(); S.sessions.push({ id, date: today(), name: t.name, mini: !!mini, done: false, sets: [] });
+    S.active = { id, items, cur: 0, total: items.reduce((a, i) => a + i.sets, 0) }; inp = {}; editing = null; save(); tab = 'train'; render();
+  }
+  function logSet() {
+    const it = S.active.items[S.active.cur], v = inp[it.x], x = EX[it.x], s = sess(), w = +v.w, r = +v.r;
+    if (!isFinite(w) || w < 0 || w > 999 || !isFinite(r) || r < 1 || r > 999) return toast('請填正確的重量和次數');
+    if (!w && !x.bw) return toast('請先填這次用的重量');
+    if (editing !== null) { const y = s.sets.filter(y => y.x === it.x)[editing]; Object.assign(y, { w, r: Math.round(r), rir: v.rir }); editing = null; save(); return render(1); }
+    const set = { x: it.x, w, r: Math.round(r), rir: v.rir }; s.sets.push(set); const got = G.onSet(S, s, set);
+    toast(got ? lootText(got) + (got.up ? `，升到等級 ${S.game.lv}` : '') : '已記錄。今天的獎勵已達上限'); beep(660); buzz(30); after();
+    if (s.sets.filter(y => y.x === it.x).length >= it.sets && S.active.cur < S.active.items.length - 1) S.active.cur++;
+    if (!S.active.items.every(i => s.sets.filter(y => y.x === i.x).length >= i.sets)) startRest(x.rest); save(); render();
+  }
+  function finish() {
+    const s = sess(), n = s.sets.length; stopRest();
+    if (n < 3) { if (!n) S.sessions = S.sessions.filter(x => x !== s); S.active = null; save(); close(); tab = 'home'; render(); return toast(n ? '已保存。做滿 3 組才算一次訓練' : '沒有紀錄，已取消這次訓練'); }
+    const partial = !s.mini && n < S.active.total * .6; if (partial) s.mini = true;
+    s.done = true; const r = sum(G.onSession(S, s)), first = Object.keys(r).length > 1, prs = [];
+    new Set(s.sets.map(y => y.x)).forEach(id => { const best = a => Math.max(0, ...a.filter(y => y.w > 0).map(y => y.w * (1 + Math.min(y.r, 15) / 30))); const old = S.sessions.filter(z => z !== s).flatMap(z => z.sets.filter(y => y.x === id)), now = best(s.sets.filter(y => y.x === id)); if (old.length && now > best(old) && best(old) > 0) prs.push(EX[id].n); });
+    if (!s.mini) S.next++; S.active = null; after(); tab = 'home'; render();
+    sheet('訓練完成', `<div style="text-align:center">${Art.hero(S.game)}</div><p>完成 ${n} 組，${new Set(s.sets.map(y => y.x)).size} 個動作。${partial ? '組數較少，所以算迷你版，同樣計入本週天數。' : ''}</p>${prs.length ? `<p class="mt6"><b class="teal">個人新高：</b>${prs.join('、')}</p>` : ''}<div class="hint">${first ? lootHtml(r) : '今天已經領過課表獎勵，這次只保留紀錄。'}</div>${r.up ? `<p class="mt b red">升到等級 ${S.game.lv}，得到天賦點 ${r.up} 點</p>` : ''}<button class="btn r w mt" data-a="tofight">去打怪，鬥氣 ${S.game.energy}</button><button class="btn w mt" data-a="close">先休息</button>`);
+  }
+  // 休息倒數
+  let rt = null;
+  function startRest(sec) { rt = { end: Date.now() + sec * 1000 }; drawRest(); }
+  function stopRest() { rt = null; $('#rest').classList.remove('on'); }
+  function drawRest() { if (!rt) return; const l = Math.ceil((rt.end - Date.now()) / 1000); if (l <= 0) { stopRest(); beep(990, .4); buzz([120, 80, 120]); return toast('休息結束，下一組'); } const el = $('#rest'); if (!el.classList.contains('on')) { el.innerHTML = `<div><b></b><span class="g1 b">組間休息</span><button class="btn s" data-a="rest15">加 15 秒</button><button class="btn s" data-a="restx">跳過</button></div>`; el.classList.add('on'); } el.querySelector('b').textContent = `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`; }
+  setInterval(drawRest, 250);
+
+  // ---------- 圖鑑 ----------
+  function vLib() {
+    const ids = Object.keys(ALLX).filter(k => libF === 'all' || ALLX[k].g === libF);
+    return `<h1>動作圖鑑</h1><div class="chips mt">${[['all', '全部'], ...Object.entries(GROUPS)].map(([k, n]) => `<button class="chip" data-a="libf" data-v="${k}" aria-pressed="${libF === k}">${n}</button>`).join('')}</div><div class="lib">${ids.map(k => { const c = S.sessions.reduce((a, s) => a + s.sets.filter(y => y.x === k).length, 0); return `<button data-a="ex" data-x="${k}"><svg class="fig" viewBox="0 0 260 200" aria-hidden="true">${Figure.svg(ALLX[k], ALLX[k].cyc ? .1 : .85)}</svg><b>${ALLX[k].n}</b><span class="sub">${ALLX[k].g === 'cardio' ? '有氧' : c ? `練過 ${c} 組` : '還沒練過'}</span></button>`; }).join('')}</div>`;
+  }
+  function openEx(id) { const x = ALLX[id]; if (!x) return; G.daily(S, today()); S.game.daily.read++; save(); const l = EX[id] && lastOf(id); sheet(x.n, `<p class="sub">${x.mt}${x.note ? ' · ' + x.note : ''}</p><div class="mt">${figBlock(id)}</div>${l ? `<div class="hint">上次 ${l.date}：${l.sets.map(y => (y.w ? y.w + ' 公斤 × ' : '') + y.r).join('、')}</div>` : ''}${exInfo(id)}<p class="sub mt">示意圖經過簡化，調整時以機器上的標示和現場教練為準。</p>`); }
+
+  // ---------- 冒險 ----------
+  const zone = () => clamp(.24 * (1 + G.stats(S).zone), .1, .6);
+  function vFight() {
+    G.ensure(S); const g = S.game, m = G.monster(S), st = G.stats(S), wk = G.element(S, today()).has(m.weak), z = zone() * 100;
+    return `<div class="row sp"><h1>${m.region}</h1><span class="tag">第 ${g.round} 輪 · ${m.i + 1}/20</span></div>
+      <div class="arena">${Art.scene(Math.floor(m.i / 4))}<div class="hud"><div class="row sp"><b>${m.boss ? '首領　' : ''}${m.n}</b><span class="num b sm">${Math.ceil(g.hp)} / ${m.hp}</span></div><div class="bar hp mt6"><i style="width:${g.hp / m.hp * 100}%"></i></div>${m.shield ? `<div class="bar mt6"><i style="width:${g.shield / m.shield * 100}%;background:#3C7FC0"></i></div>` : ''}</div><div class="stg"><div class="row" style="align-items:flex-end;gap:0">${Art.hero(g)}${g.pet ? Art.pet(g.pet) : ''}</div>${Art.mon(m)}</div></div>
+      <p class="mt sm">弱點：<b>${GROUPS[m.weak]}</b>。${wk ? '<b class="teal">你最近練過，傷害提高。</b>' : `最近 2 天練過${GROUPS[m.weak]}的動作，傷害會提高。`}${m.shield && g.shield > 0 ? ' 護盾會吸收一半傷害，「破甲」可以直接打碎。' : ''}</p>
+      ${S.set.auto ? '' : `<div class="aim" aria-hidden="true"><div class="z" style="left:${50 - z / 2}%;width:${z}%"></div><div class="n"></div></div><p class="sub mt6">指針在黃色區間時出招會爆擊。</p>`}
+      <div class="row sp mt"><b>${ic('energy', 's')} 鬥氣 ${g.energy}</b><span class="sub">戰力 ${st.power}</span></div>
+      <div class="sk">${Object.entries(G.SKILLS).map(([k, s]) => g.lv < s.lv ? `<button class="btn" disabled>${ic('lock', 's')} ${s.n}<small>等級 ${s.lv} 解鎖</small></button>` : `<button class="btn ${k === 'hit' ? 'r' : ''}" data-a="atk" data-k="${k}" ${g.energy < s.c ? 'disabled' : ''}>${s.n}　${s.c} 鬥氣<small>${s.d}</small></button>`).join('')}</div>
+      ${g.energy < 1 ? '<div class="hint">鬥氣用完了。做一組重訓得 1 點，有氧每 5 分鐘 1 點，恢復打卡 2 點。</div>' : ''}
+      <div class="row sp sec"><h2>怪物圖鑑</h2><button class="btn s" data-a="ai">AI 畫風工坊</button></div><div class="map">${G.MON.map((q, i) => { const seen = g.round > 1 || i <= g.stage; return `<div class="${i < g.stage ? 'x' : i === g.stage ? 'now' : seen ? '' : 'lk'}">${Art.mon({ i, n: q[0], color: q[3] })}<br>${seen ? q[0] : '未知'}</div>`; }).join('')}</div>`;
+  }
+  let atkN = 0, cool = 0;
+  function atk(k) {
+    if (Date.now() < cool) return; cool = Date.now() + 260;
+    const t = S.set.auto ? (++atkN % 3 === 0 ? 1 : 0) : Math.abs(aim.v - .5) <= zone() / 2 ? 1 : 0, r = G.attack(S, k, t, today()); if (!r) return;
+    buzz(r.crit ? [30, 30, 60] : 20); beep(r.crit ? 520 : 300, .12); after();
+    if (r.dead) {
+      render(1); return sheet(`擊敗${r.mon.n}`, `<div style="text-align:center;padding-top:14px"><div style="opacity:.5">${Art.mon(r.mon)}</div></div><div class="hint">${lootHtml(sum(r.loot))}</div>${r.loot.up ? `<p class="mt b red">升到等級 ${S.game.lv}</p>` : ''}<p class="mt">${r.round ? `全部打完了。第 ${S.game.round} 輪的怪物會更強。` : r.mon.boss ? '首領掉落精華，可以替裝備升階，提高強化上限。' : `下一隻：${G.monster(S).n}`}</p><button class="btn r w mt" data-a="close">繼續</button><button class="btn w mt" data-a="togear">去強化裝備</button>`);
+    }
+    render(1); const mo = $('.arena .mon'), ar = $('.arena'); if (mo) { mo.classList.add('hit'); const d = document.createElement('div'); d.className = 'pop'; d.textContent = (r.crit ? '爆擊 ' : '') + r.dmg; ar.append(d); setTimeout(() => d.remove(), 850); } if (r.broke) toast('護盾碎了');
+  }
+
+  // ---------- 裝備 ----------
+  const pct = v => `${fx(v * 100)}%`;
+  function vGear() {
+    const g = S.game, st = G.stats(S); let h = '';
+    if (gearTab === 'gear') {
+      const min = Math.min(...Object.values(g.gear).map(e => e.lv)), nx = [5, 10, 15].find(v => v > min);
+      h = `<p class="sub mt">強化一定成功。達到上限後用首領掉落的精華升階，上限加 4。${nx ? `全部裝備到 +${nx}，攻擊力再加 10%。` : '全套共鳴已達最高。'}</p>` + Object.entries(G.GEAR).map(([k, x]) => {
+        const e = g.gear[k], cap = e.lv >= G.gearCap(e), c = G.upCost(e), rc = G.rarCost(e), val = x.per * e.lv * (1 + e.rar * .25), nv = x.per * (e.lv + 1) * (1 + e.rar * .25), max = e.rar >= 4 && cap;
+        return `<div class="card slot" style="--rc:${Art.RC[e.rar]}"><div class="row sp"><div><h2>${x.n} +${e.lv}</h2><span class="sm b" style="color:${Art.RC[e.rar]}">${G.RAR[e.rar]}</span> <span class="sub">上限 +${G.gearCap(e)}</span></div><button class="btn s" data-a="sock" data-k="${k}" ${e.rar < 1 ? 'disabled' : ''}>${e.gem ? gem(e.gem.t) + G.GEMS[e.gem.t].n + ' ' + e.gem.l : e.rar < 1 ? '精良可鑲嵌' : '鑲嵌晶石'}</button></div><p class="mt6">${x.d} +${pct(val)}${cap ? '' : ` <span class="sub">下一級 +${pct(nv)}</span>`}</p>
+          ${max ? '<p class="mt b gold">已達最高</p>' : cap ? `<button class="btn p w mt" data-a="prom" data-k="${k}" ${g.essence < rc.essence || g.gold < rc.gold ? 'disabled' : ''}>升階為${G.RAR[e.rar + 1]}　精華 ${rc.essence}、金幣 ${rc.gold}</button>` : `<button class="btn w mt" data-a="upg" data-k="${k}" ${g.stone < c.stone || g.gold < c.gold ? 'disabled' : ''}>強化　強化石 ${c.stone}、金幣 ${c.gold}</button>`}</div>`;
+      }).join('');
+      h += `<div class="card"><h2>精華鍛造</h2><p class="sm mt6">用多的材料換 1 顆精華，拿來升階。</p><button class="btn w mt" data-a="forge" ${g.gold < G.FORGE.gold || g.stone < G.FORGE.stone ? 'disabled' : ''}>鍛造　強化石 ${G.FORGE.stone}、金幣 ${G.FORGE.gold}</button></div>`;
+    } else if (gearTab === 'gem') h = `<p class="sub mt">完成課表時，練到哪些部位就拿到哪種晶石。3 顆同級可以合成 1 顆高一級。</p>` + Object.entries(G.GEMS).map(([t, x]) => `<div class="card"><h2>${gem(t)} ${x.n} <span class="sub">練${GROUPS[t]}取得</span></h2><p class="sm">每級 ${x.d} +${pct(x.per)}</p>${g.gems[t].map((n, i) => n ? `<div class="li"><span class="g1">等級 ${i + 1}，擁有 ${n} 顆</span>${i < 4 ? `<button class="btn s" data-a="merge" data-t="${t}" data-l="${i + 1}" ${n < 3 ? 'disabled' : ''}>3 合 1</button>` : ''}</div>` : '').join('') || '<p class="sub mt6">還沒有。</p>'}</div>`).join('');
+    else if (gearTab === 'tal') h = `<div class="row sp mt"><b>可用天賦點 ${g.tp}</b><button class="btn s" data-a="talr">免費重置</button></div>` + ['力量', '紀律', '恢復'].map(b => `<h2 class="sec">${b}</h2>` + Object.entries(G.TAL).filter(e => e[1].b === b).map(([k, x]) => `<div class="li"><span class="g1"><b>${x.n} ${g.tal[k]}/5</b><br><span class="sub">${x.d}</span></span><button class="btn s" data-a="tal" data-k="${k}" ${g.tp < 1 || g.tal[k] >= 5 ? 'disabled' : ''}>加 1 點</button></div>`).join('')).join('');
+    else h = `<p class="sub mt">點心來自有氧、恢復打卡和週寶箱。</p>` + Object.entries(G.PETS).map(([k, x]) => { const p = g.pets[k]; return `<div class="card"><div class="row"><div style="${p ? '' : 'filter:brightness(0) opacity(.3)'}">${Art.pet(k)}</div><div class="g1"><h2>${x.n}${p ? ` 等級 ${p.lv}` : ''}</h2><p class="sm">${p ? `${x.d} +${pct(x.per * p.lv * (1 + st.bond))}` : '取得方式：' + x.how}</p></div></div>${p ? `<div class="row mt"><button class="btn w s" data-a="pet" data-k="${k}" ${g.pet === k ? 'disabled' : ''}>${g.pet === k ? '同行中' : '一起出發'}</button><button class="btn w s" data-a="feed" data-k="${k}" ${p.lv >= 10 || g.snack < G.petCost(p.lv) ? 'disabled' : ''}>${p.lv >= 10 ? '已滿級' : `餵食　點心 ${G.petCost(p.lv)}`}</button></div>` : ''}</div>`; }).join('');
+    return `<div class="row"><div>${Art.hero(g)}</div><div class="g1"><h1>戰力 ${st.power}</h1><div class="res mt6 num"><span>${ic('gold', 's')}金幣 ${g.gold}</span><span>${ic('stone', 's')}強化石 ${g.stone}</span><span>${ic('essence', 's')}精華 ${g.essence}</span><span>${ic('snack', 's')}點心 ${g.snack}</span></div></div></div><div class="seg">${[['gear', '裝備'], ['gem', '晶石'], ['tal', '天賦'], ['pet', '夥伴']].map(t => `<button data-a="gt" data-v="${t[0]}" aria-pressed="${gearTab === t[0]}">${t[1]}</button>`).join('')}</div>${h}`;
+  }
+  function sockSheet(k) { const g = S.game, e = g.gear[k]; const l = Object.entries(G.GEMS).flatMap(([t, x]) => g.gems[t].map((n, i) => n ? `<div class="li"><span class="g1">${gem(t)} <b>${x.n} 等級 ${i + 1}</b><br><span class="sub">${x.d} +${pct(x.per * (i + 1))}，擁有 ${n} 顆</span></span><button class="btn s" data-a="dosock" data-k="${k}" data-t="${t}" data-l="${i + 1}">鑲上</button></div>` : '')).join(''); sheet(`${G.GEAR[k].n}鑲嵌`, `${e.gem ? `<div class="row sp hint"><span>${gem(e.gem.t)} ${G.GEMS[e.gem.t].n} 等級 ${e.gem.l}</span><button class="btn s" data-a="unsock" data-k="${k}">取下</button></div>` : ''}${l || '<p>還沒有晶石。完成課表或擊敗怪物就會拿到。</p>'}<p class="sub mt">更換和取下都不會損失晶石。</p>`); }
+
+  // ---------- 我的 ----------
+  function vMe() {
+    const p = S.profile, c = G.cnt(S), hide = S.set.hide, w = S.weights[S.weights.length - 1], ach = G.achState(S), hist = [...S.sessions.filter(x => x.sets.length).map(x => ({ d: x.date, id: x.id, n: x.name + (x.mini ? '（迷你）' : ''), t: `${x.sets.length} 組` })), ...S.cardio.map(x => ({ d: x.date, n: CARDIO[x.x].n, t: `${x.min} 分鐘` }))].sort((a, b) => a.d < b.d ? 1 : -1);
+    return `<div class="row sp"><h1>我的建議</h1><button class="btn s" data-a="prof">修改資料</button></div>${assessHtml()}
+      <h2 class="sec">體重與腰圍</h2>${hide ? '<p class="sub">已隱藏身體數字，可在下方設定重新開啟。</p>' : `<div class="row mt6"><button class="btn w" data-a="weigh">記錄體重</button></div>${S.weights.length ? `<table class="mt6 num"><tr><th>日期</th><th>體重</th><th>變化</th><th>腰圍</th></tr>${S.weights.slice(-6).reverse().map((x, i, a) => { const o = a[i + 1]; return `<tr><td>${x.date.slice(5).replace('-', '/')}</td><td>${fx(x.kg)} 公斤</td><td>${o ? (x.kg - o.kg > 0 ? '+' : '') + fx(x.kg - o.kg) : '–'}</td><td>${x.waist ? fx(x.waist) + ' 公分' : '–'}</td></tr>`; }).join('')}</table>` : ''}<p class="sub mt6">體重每天會上下浮動，一週量 1 次、看長期方向就好。</p>`}
+      <h2 class="sec">訓練紀錄</h2><p class="sub">共 ${c.sess} 份課表、${c.sets} 組、有氧 ${c.cardio} 分鐘</p>${hist.slice(0, 8).map(x => `<${x.id ? `button data-a="hist" data-id="${x.id}"` : 'div'} class="li"><span class="g1"><b>${esc(x.n)}</b><br><span class="sub">${x.d}</span></span><span class="num">${x.t}</span></${x.id ? 'button' : 'div'}>`).join('') || '<p class="mt6">完成第一組後會出現在這裡。</p>'}
+      <label class="f">課表開始日<input type="date" data-c="start" value="${S.start}"></label>
+      <h2 class="sec">成就 ${ach.filter(a => a.got).length}/${ach.length}</h2>${ach.sort((a, b) => (b.ok && !b.got) - (a.ok && !a.got) || a.got - b.got).map(a => `<div class="li"><span class="tick ${a.ok ? 'on' : ''}">${ic('check', 's')}</span><span class="g1"><b>${a.n}</b><br><span class="sub">${a.d}</span></span>${a.got ? '<span class="sub">已領</span>' : `<button class="btn s" data-a="ach" data-id="${a.id}" ${a.ok ? '' : 'disabled'}>金幣 ${a.gold}</button>`}</div>`).join('')}
+      <h2 class="sec">設定</h2>${[['sound', '音效'], ['vib', '震動'], ['auto', '不用抓時機，自動每 3 招爆擊 1 次'], ['hide', '隱藏體重、BMI 與熱量']].map(x => `<label class="li"><span class="g1">${x[1]}</span><input type="checkbox" data-s="${x[0]}" ${S.set[x[0]] ? 'checked' : ''} style="width:24px;height:24px"></label>`).join('')}
+      ${inApp() ? '' : '<button class="btn w mt" data-a="install">安裝到手機主畫面</button>'}
+      <h2 class="sec">備份</h2><p class="sub">紀錄只存在這支手機的這個瀏覽器或 App 裡。換手機或清除資料前，先匯出備份。</p><div class="row mt"><button class="btn w" data-a="export">匯出備份</button><button class="btn w" data-a="import">匯入備份</button></div>${S.set.migrated ? '' : '<button class="lnk" data-a="old">從舊版接續等級</button><br>'}<button class="lnk" data-a="src">建議的依據與來源</button><br><button class="lnk red" data-a="wipe">清除所有資料</button>`;
+  }
+  function assessHtml() {
+    const p = S.profile, a = A, hide = S.set.hide, pos = clamp((a.bmi - 12) / 30 * 100, 1, 99);
+    return `<div class="card">${hide ? '' : `<div class="row sp"><div><span class="sub">BMI</span><br><b style="font-size:32px;line-height:1.1" class="num">${fx(a.bmi)}</b></div><span class="tag ${a.cat.k === 'normal' ? 't' : ''}" style="font-size:15px">${a.cat.n}</span></div>${a.cat.k === 'na' ? '' : `<div class="bmi" aria-hidden="true"><i style="left:${pos}%"></i><span style="left:21.67%">18.5</span><span style="left:40%">24</span><span style="left:50%">27</span></div><p class="sub">依你的身高，健康範圍約 ${fx(a.range[0])}–${fx(a.range[1])} 公斤。BMI 分不出肌肉和脂肪，請搭配腰圍一起看。</p>`}`}
+      <h2 class="mt">${Health.GOALS[a.goal]}</h2>${a.note ? `<div class="hint">${a.note}</div>` : ''}${a.tips.filter(t => !hide || !/公斤|BMI/.test(t)).map(t => `<p class="mt6">${t}</p>`).join('')}
+      <div class="kv"><div><span class="sub">重訓</span><b>${a.gated ? '先問醫師' : `每週 ${P.days} 天`}</b><span class="sub">${a.gated ? '' : `${P.list[0].items[0].reps.join('–')} 下，留 ${P.rir} 下餘力`}</span></div><div><span class="sub">有氧（本週）</span><b>${P.cardioMin} 分鐘</b><span class="sub">逐步加到 ${a.gated ? '醫師建議的量' : a.aim + ' 分鐘'}</span></div>
+      ${!hide && a.energy ? `<div><span class="sub">每日熱量（估計）</span><b class="num">${a.energy.lo}–${a.energy.hi}</b><span class="sub">${a.energy.txt}</span></div><div><span class="sub">每日蛋白質</span><b class="num">${a.protein.lo}–${a.protein.hi} 公克</b><span class="sub">平均分到三餐</span></div>` : ''}</div>
+      <p class="sm mt">適合的有氧：${P.cardio.map(c => CARDIO[c].n).join('、')}</p><p class="sub mt">這是一般健康建議，不能取代醫師診斷。<button class="lnk" style="padding:0;min-height:0" data-a="src">查看來源</button></p></div>`;
+  }
+
+  // ---------- 建立／修改資料 ----------
+  const OB0 = () => ({ step: 0, name: '', h: '', w: '', age: '', sex: '', waist: '', exp: 'new', days: 3, goal: 'auto', place: 'gym', flags: [], limits: [], cleared: false });
+  const chips = (k, os, multi) => `<div class="chips mt6">${os.map(o => `<button class="chip" data-a="ob" data-k="${k}" data-v="${o[0]}" ${multi ? 'data-m="1"' : ''} aria-pressed="${multi ? ob[k].includes(o[0]) : String(ob[k]) === String(o[0])}">${o[1]}</button>`).join('')}</div>`;
+  const fld = (k, n, u, t = 'decimal') => `<label class="f">${n}${u ? `（${u}）` : ''}<input data-o="${k}" ${t === 'text' ? 'maxlength="12" autocomplete="nickname"' : `inputmode="${t}" autocomplete="off"`} value="${esc(ob[k])}"></label>`;
+  function vOb(err) {
+    const s = ob.step, H = [
+      () => `<h1>${S.profile ? '修改你的資料' : '重訓打怪手冊'}</h1><p class="mt6">${S.profile ? '儲存後會重新計算建議和課表。' : '填好身體資料，我會排出適合你的 8 週課表。每練一組，就能打一次怪。'}</p>${fld('name', '暱稱', '可不填', 'text')}<div class="two">${fld('h', '身高', '公分')}${fld('w', '體重', '公斤')}${fld('age', '年齡', '歲', 'numeric')}${fld('waist', '腰圍', '公分，可不填')}</div><p class="b sm mt">生理性別 <span class="sub">用來估算熱量和腰圍標準</span></p>${chips('sex', [['m', '男'], ['f', '女'], ['x', '不提供']])}<p class="sub mt">資料只存在你的手機，不會上傳。</p>`,
+      () => `<h1>你的訓練習慣</h1><p class="b sm mt">重訓經驗</p>${chips('exp', [['new', '沒有或不到 6 個月'], ['mid', '6 個月到 2 年'], ['adv', '2 年以上']])}<p class="b sm mt">每週想重訓幾天</p>${chips('days', [[2, '2 天'], [3, '3 天'], [4, '4 天']])}<p class="b sm mt">地點</p>${chips('place', [['gym', '健身房'], ['home', '家裡，有啞鈴']])}<p class="b sm mt">目標</p>${chips('goal', [['auto', '依身體狀況建議'], ['cut', '減脂'], ['gain', '增肌'], ['fit', '維持健康']])}<p class="b sm mt">容易不舒服的部位，可複選</p>${chips('limits', [['knee', '膝蓋'], ['back', '下背'], ['shoulder', '肩膀']], 1)}`,
+      () => `<h1>健康確認</h1><p class="mt6">以下有符合的請點選，可複選。都沒有就直接完成。</p>${Health.SCREEN.map(q => `<button class="li" data-a="ob" data-k="flags" data-v="${q[0]}" data-m="1" aria-pressed="${ob.flags.includes(q[0])}"><span class="tick ${ob.flags.includes(q[0]) ? 'on' : ''}">${ic('check', 's')}</span><span class="g1">${q[1]}</span></button>`).join('')}${ob.flags.length ? `<div class="hint">建議先問過醫師，再開始重訓。<div class="chips mt">${[[false, '還沒問'], [true, '醫師已同意']].map(o => `<button class="chip" data-a="obc" data-v="${o[0]}" aria-pressed="${ob.cleared === o[0]}">${o[1]}</button>`).join('')}</div></div>` : ''}`][s]();
+    return `<p class="sub">第 ${s + 1} 步，共 3 步</p>${H}${err ? `<div class="err" role="alert">${err}</div>` : ''}<div class="row mt">${s ? '<button class="btn" data-a="obb">上一步</button>' : S.profile ? '<button class="btn" data-a="obx">取消</button>' : ''}<button class="btn r w" data-a="obn">${s < 2 ? '下一步' : S.profile ? '儲存' : '完成'}</button></div>${!S.profile && !s ? '<button class="lnk" data-a="import">我有備份，直接匯入</button>' : ''}`;
+  }
+  function obNext() {
+    if (ob.step === 0) { ['h', 'w', 'age', 'waist'].forEach(k => ob[k] = String(ob[k]).trim().replace(',', '.')); const e = Health.validate(ob); if (!ob.sex) e.push('請選擇生理性別，或選「不提供」'); if (e.length) return render(1, e.join('<br>')); }
+    if (ob.step < 2) { ob.step++; return render(); }
+    const first = !S.profile, { step: _, ...p } = ob; p.h = +p.h; p.w = +p.w; p.age = Math.round(+p.age); p.waist = p.waist ? +p.waist : ''; p.days = +p.days; if (!p.flags.length) p.cleared = false;
+    const old = S.profile; S.profile = p; if (!old || old.w !== p.w || old.waist !== p.waist) putWeight(p.w, p.waist);
+    if (first) S.start = today(); if (!old || old.days !== p.days) S.next = 0; ob = null; refresh(); G.tick(S, today()); after(); tab = first ? 'home' : 'me'; render();
+    if (first) { sheet('你的專屬建議', assessHtml() + '<button class="btn r w mt" data-a="close">開始第一天</button>'); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); }
+  }
+  function putWeight(kg, waist) { const d = today(), o = S.weights.find(x => x.date === d); if (o) { o.kg = kg; if (waist) o.waist = waist; } else S.weights.push({ date: d, kg, waist: waist || '' }); S.weights.sort((a, b) => a.date < b.date ? -1 : 1); }
+
+  // ---------- 其他面板 ----------
+  let cf;
+  function cardioSheet(x) { if (x) cf = { x, min: 20, rpe: 2 }; const ids = A.gated ? ['brisk'] : Object.keys(CARDIO); sheet('記錄有氧', `<div class="chips">${ids.map(k => `<button class="chip" data-a="cx" data-v="${k}" aria-pressed="${cf.x === k}">${CARDIO[k].n}</button>`).join('')}</div><label class="f">時間（分鐘）<input inputmode="numeric" id="cmin" value="${cf.min}"></label><p class="b sm mt">強度</p><div class="chips mt6">${[[1, '輕鬆，可以唱歌'], [2, '中等，可以說話'], [3, '費力，只能說短句']].map(o => `<button class="chip" data-a="cr" data-v="${o[0]}" aria-pressed="${cf.rpe === o[0]}">${o[1]}</button>`).join('')}</div><p class="sub mt">每天前 45 分鐘有獎勵，強度不影響獎勵。</p><button class="btn r w mt" data-a="csave">記錄</button>`); }
+  const restSheet = () => sheet('恢復打卡', `<p>肌肉是在休息時變強的。做完下面任一項就可以打卡：</p><ul><li>伸展或散步 5 分鐘</li><li>昨晚睡滿 7 小時</li><li>今天刻意安排休息</li></ul><button class="btn r w mt" data-a="dorest">我做到了</button>`);
+  const stopSheet = () => sheet('先停下來', `<div class="err">胸痛或胸悶、喘不過氣、快昏倒、冒冷汗、單側無力或說話不清：立刻停止，請旁人協助並撥打 119。</div><h3 class="mt">關節刺痛</h3><p>停止這個動作，不要忍痛做完。換成不會痛的動作，持續疼痛就去看醫師。</p><h3 class="mt">肌肉痠脹</h3><p>練的部位發熱、痠脹通常是正常的，休息久一點再做下一組。</p><button class="btn w mt" data-a="close">回到訓練</button><button class="btn r w mt" data-a="dofinish">結束今天的訓練</button>`);
+  const srcSheet = () => sheet('建議的依據', `<p>BMI 分級採用台灣標準。App 只用下列資料決定方向，實際的組數、週次和熱量幅度是保守的設計取捨。</p>${Health.SOURCES.map(s => `<div class="li"><span class="g1"><a href="${s[1]}" target="_blank" rel="noopener noreferrer"><b>${s[0]}</b></a><br>${s[2]}${s[3] ? '' : '<br><span class="sub">只核對過搜尋摘要，尚未讀到原文。</span>'}</span></div>`).join('')}`);
+  const installSheet = () => { const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); sheet('安裝到手機主畫面', `${dip ? '<button class="btn r w" data-a="dip">立即安裝</button>' : ''}<h3 class="mt">${ios ? 'iPhone／iPad（你的裝置）' : 'iPhone／iPad'}</h3><p>用 Safari 開啟，點「分享」，再選「加入主畫面」。</p><h3 class="mt">Android</h3><p>用 Chrome 開啟，點右上角選單，再選「安裝應用程式」或「加到主畫面」。</p><div class="hint">在 iPhone 上，主畫面版和 Safari 的紀錄可能是分開的。已經有紀錄的話，先匯出備份，安裝後再匯入。</div>`); };
+  let dip; addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; });
+  async function exportData() {
+    const txt = JSON.stringify(S), name = `重訓打怪手冊-${today()}.json`;
+    try { const f = new File([txt], name, { type: 'application/json' }); if (/android|iphone|ipad/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    sheet('匯出備份', `<p>下載檔案，或複製文字存到備忘錄。</p><a class="btn p w mt" style="display:block;text-decoration:none" download="${name}" href="${URL.createObjectURL(new Blob([txt], { type: 'application/json' }))}">下載備份檔</a><button class="btn w mt" data-a="copy">複製備份文字</button><textarea id="bk" rows="4" readonly class="mt sm">${esc(txt)}</textarea>`);
+  }
+  function doImport(t) { let o; try { o = JSON.parse(t); } catch (e) { return toast('讀不懂這份備份，請確認內容完整'); } if (!o || o.v !== 1 || !o.game) return toast('這不是重訓打怪手冊的備份'); const n = Store.clean(o); if (!n.profile) return toast('備份裡沒有個人資料，沒有匯入'); S = n; ob = null; inp = {}; refresh(); G.tick(S, today()); save(); tab = 'home'; close(); render(); toast('已匯入備份'); }
+  const confirmSheet = (t, b, a, lbl) => sheet(t, `<p>${b}</p><button class="btn r w mt" data-a="${a}">${lbl}</button><button class="btn w mt" data-a="close">取消</button>`);
+
+  // ---------- AI 畫風工坊 ----------
+  const ws = { style: 'paint', scope: 'one', busy: false, stop: null, msg: '' };
+  function wsSlots() { const i = S.game.stage, r = Math.floor(i / 4); return ws.scope === 'one' ? ['mon-' + i] : ws.scope === 'reg' ? ['bg-' + r, ...[0, 1, 2, 3].map(k => 'mon-' + (r * 4 + k))] : ws.scope === 'pet' ? ['mouse', 'cat', 'snake', 'panda'].map(k => 'pet-' + k) : AIArt.LIST; }
+  function aiSheet() {
+    const key = AIArt.getKey(), n = wsSlots().length, chip = (k, o) => o.map(x => `<button class="chip" data-a="wsv" data-k="${k}" data-v="${x[0]}" aria-pressed="${ws[k] === x[0]}" ${ws.busy ? 'disabled' : ''}>${x[1]}</button>`).join('');
+    sheet('AI 畫風工坊', `<p>用 Google Gemini 重畫怪物、場景和夥伴。主角的外觀會跟著裝備改變，所以維持內建畫風。</p>
+      ${key ? `<div class="row sp hint"><span>金鑰已儲存（結尾 ${esc(key.slice(-4))}）</span><button class="btn s" data-a="wskd" ${ws.busy ? 'disabled' : ''}>移除</button></div>` : `<label class="f">Gemini API 金鑰<input id="wsk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="貼上金鑰"></label><button class="btn p w mt" data-a="wsks">儲存金鑰</button><p class="sub mt">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> 建立。圖片模型需要開啟付費，請先設定消費上限。</p>`}
+      <p class="b sm mt">畫風</p><div class="chips mt6">${chip('style', Object.entries(AIArt.STYLES).map(([k, v]) => [k, v[0]]))}</div>
+      <p class="b sm mt">要重畫的範圍</p><div class="chips mt6">${chip('scope', [['one', '目前這隻怪物'], ['reg', '目前區域'], ['pet', '全部夥伴'], ['all', '全部']])}</div>
+      <p class="mt">共 ${n} 張，約 ${(n * AIArt.PRICE).toFixed(2)} 美元，由 Google 向你收費。<span class="sub">實際以 Google 帳單為準。</span></p>
+      <p id="wsm" class="b mt6" role="status">${esc(ws.msg)}</p>
+      ${ws.busy ? '<button class="btn w mt" data-a="wsx">停止</button>' : `<button class="btn r w mt" data-a="wsgo" ${key ? '' : 'disabled'}>開始重畫 ${n} 張</button>`}
+      ${AIArt.count() && !ws.busy ? '<button class="lnk" data-a="wsr">全部換回內建畫風</button>' : ''}
+      <p class="sub mt">金鑰和圖片只存在這支手機，不會放進備份。送給 Google 的只有怪物描述，不含你的身體資料和紀錄。</p>`);
+  }
+  async function wsRun() {
+    if (ws.busy) return; const list = wsSlots(), style = ws.style, ctl = new AbortController(); ws.busy = true; ws.stop = ctl; let ok = 0, bad = 0, why = '';
+    for (const s of list) {
+      ws.msg = `正在畫第 ${ok + bad + 1} 張，共 ${list.length} 張`; if ($('#wsm')) { if (ok + bad) $('#wsm').textContent = ws.msg; else aiSheet(); }
+      try { await AIArt.make(s, style, ctl.signal); ok++; } catch (e) { why = e.message; if (e.stop) break; bad++; }
+      if (ctl.signal.aborted) break;
+    }
+    ws.busy = false; ws.stop = null; ws.msg = `完成 ${ok} 張${ok < list.length ? `，${list.length - ok} 張沒完成` : ''}${why ? '。' + why : ''}`;
+    if ($('#wsm')) aiSheet(); else { toast(ws.msg); if (!sheetOn && !ob) render(1); }
+  }
+
+  // ---------- 事件 ----------
+  const act = {
+    close, tab: d => { tab = d.v; render(); }, resume: () => { tab = 'train'; render(); }, start: () => begin(0), mini: () => begin(1), swap: () => { S.next++; save(); render(1); },
+    cleared: () => confirmSheet('醫師已同意你做重訓？', '請確認已經和醫師談過你的狀況。之後覺得不適，隨時停止並回診。', 'docleared', '是，已經同意'), docleared: () => { S.profile.cleared = true; refresh(); save(); close(); },
+    goto: d => { S.active.cur = +d.i; editing = null; save(); render(); }, nextx: () => { S.active.cur++; editing = null; save(); render(); }, leave: () => { tab = 'home'; render(); }, info: d => sheet(ALLX[d.x].n, exInfo(d.x)), stop: stopSheet,
+    st: d => { const it = S.active.items[S.active.cur], v = inp[it.x], s = d.k === 'w' ? (v.w < 10 ? 1 : 2.5) : EX[it.x].time ? 5 : 1; v[d.k] = clamp(Math.round(((+v[d.k] || 0) + s * d.d) * 10) / 10, d.k === 'w' ? 0 : 1, 999); $(`[data-n=${d.k}]`).value = v[d.k]; }, rir: (d, el) => { inp[S.active.items[S.active.cur].x].rir = +d.v; el.parentElement.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); },
+    set: logSet, edit: d => { const it = S.active.items[S.active.cur], y = sess().sets.filter(y => y.x === it.x)[+d.i]; editing = +d.i; inp[it.x] = { w: y.w, r: y.r, rir: y.rir }; render(1); },
+    finish: () => { const s = sess(), left = S.active.items.reduce((a, i) => a + Math.max(0, i.sets - s.sets.filter(y => y.x === i.x).length), 0); left ? confirmSheet('要結束訓練嗎？', `還有 ${left} 組沒做。已完成的 ${s.sets.length} 組會保留。${s.sets.length < 3 ? '做滿 3 組才會算進本週天數。' : ''}`, 'dofinish', '結束訓練') : finish(); }, dofinish: () => { const n = sess().sets.length; if (n < 3) return finish(); finish(); },
+    rest15: () => { if (rt) { rt.end += 15000; drawRest(); } }, restx: stopRest, libf: d => { libF = d.v; render(1); }, ex: d => openEx(d.x),
+    fplay: (d, el) => { const f = anim.find(f => f.el === el.closest('div').parentElement.querySelector('svg[data-fig]')); if (!f) return; f.on = !f.on; f.t0 = performance.now(); el.innerHTML = ic(f.on ? 'pause' : 'play'); },
+    atk: d => atk(d.k), tofight: () => { tab = 'fight'; close(); render(); }, togear: () => { tab = 'gear'; close(); render(); },
+    chest: () => { const c = G.openChest(S); if (!c) return; save(); render(1); sheet('週寶箱', `<p>連續達標 ${S.game.streak} 週。連續越久，內容越多。</p><div class="hint">${lootHtml(c)}</div><button class="btn r w mt" data-a="close">收下</button>`); },
+    daily: d => { const r = G.claimDaily(S, today(), d.id); if (r) { toast(lootText(r)); save(); render(1); } }, ach: d => { const r = G.claimAch(S, d.id); if (r) { toast(lootText(r)); save(); render(1); } },
+    cardio: d => cardioSheet(d.x || P.cardio[0]), cx: d => { cf.min = $('#cmin').value; cf.x = d.v; cardioSheet(); }, cr: d => { cf.min = $('#cmin').value; cf.rpe = +d.v; cardioSheet(); },
+    csave: () => { const m = Math.round(+$('#cmin').value); if (!(m >= 1 && m <= 600)) return toast('時間請填 1–600 分鐘'); const c = { date: today(), x: cf.x, min: m, rpe: cf.rpe }; S.cardio.push(c); const r = G.onCardio(S, c); after(); close(); render(1); toast(r ? lootText(r) : '已記錄。今天的有氧獎勵已達上限'); },
+    rest: restSheet, dorest: () => { if (S.rests.includes(today())) return close(); S.rests.push(today()); const r = G.onRest(S); after(); close(); toast(lootText(r)); },
+    gt: d => { gearTab = d.v; render(1); }, upg: d => { if (G.upgrade(S, d.k)) { beep(740, .1); buzz(20); save(); render(1); } }, prom: d => { if (G.promote(S, d.k)) { beep(990, .3); toast(`${G.GEAR[d.k].n}升為${G.RAR[S.game.gear[d.k].rar]}`); save(); render(1); } }, sock: d => sockSheet(d.k), forge: () => { if (G.forge(S)) { beep(880, .2); toast('精華 +1'); save(); render(1); } },
+    dosock: d => { G.socket(S, d.k, d.t, +d.l); save(); close(); }, unsock: d => { G.unsocket(S, d.k); save(); close(); }, merge: d => { if (G.merge(S, d.t, +d.l)) { save(); render(1); } }, tal: d => { if (G.talent(S, d.k)) { save(); render(1); } }, talr: () => { G.resetTal(S); save(); render(1); },
+    pet: d => { if (S.game.pets[d.k]) { S.game.pet = d.k; save(); render(1); } }, feed: d => { if (G.feed(S, d.k)) { save(); render(1); } },
+    prof: () => { ob = { ...OB0(), ...S.profile, flags: [...S.profile.flags], limits: [...S.profile.limits], step: 0 }; render(); }, obx: () => { ob = null; render(); }, obb: () => { ob.step--; render(); }, obn: obNext, obc: d => { ob.cleared = d.v === 'true'; render(1); },
+    ob: d => { if (d.m) { const a = ob[d.k], i = a.indexOf(d.v); i < 0 ? a.push(d.v) : a.splice(i, 1); } else ob[d.k] = d.v; render(1); },
+    weigh: () => sheet('記錄體重', `<label class="f">體重（公斤）<input inputmode="decimal" id="wkg" value="${S.profile.w}"></label><label class="f">腰圍（公分，可不填）<input inputmode="decimal" id="wws" value=""></label><p class="sub mt6">在肚臍高度附近、骨盆上緣與肋骨下緣中間，自然吐氣後量。</p><button class="btn r w mt" data-a="wsave">儲存</button>`),
+    wsave: () => { const kg = +$('#wkg').value, ws = $('#wws').value.trim(), e = Health.validate({ ...S.profile, w: kg, waist: ws || S.profile.waist }); if (e.length) return toast(e[0]); S.profile.w = kg; if (ws) S.profile.waist = +ws; putWeight(kg, ws ? +ws : ''); refresh(); save(); close(); toast('已更新，建議也重新計算了'); },
+    hist: d => { const x = S.sessions.find(x => x.id === +d.id); if (!x) return; const by = {}; x.sets.forEach(y => (by[y.x] = by[y.x] || []).push(y)); sheet(x.name, `<p class="sub">${x.date}</p>${Object.entries(by).map(([k, a]) => `<div class="li"><span class="g1"><b>${EX[k].n}</b><br><span class="num">${a.map(y => (y.w ? y.w + ' 公斤 × ' : '') + y.r + (EX[k].time ? ' 秒' : '')).join('、')}</span></span></div>`).join('')}`); },
+    install: installSheet, dip: async () => { if (dip) { dip.prompt(); await dip.userChoice; dip = null; close(); } }, src: srcSheet, export: exportData, copy: async () => { try { await navigator.clipboard.writeText($('#bk').value); toast('已複製'); } catch (e) { $('#bk').select(); toast('請長按文字手動複製'); } },
+    import: () => sheet('匯入備份', `<p>${S.profile ? '匯入後會取代這支手機目前的紀錄。' : '選擇備份檔，或貼上備份文字。'}</p><input type="file" id="bf" accept=".json,application/json,text/plain" class="mt" style="width:100%"><textarea id="bt" rows="4" class="mt" placeholder="或在這裡貼上備份文字"></textarea><button class="btn r w mt" data-a="doimp">匯入</button>`), doimp: async () => { const f = $('#bf').files[0]; if (f && f.size > 2e7) return toast('檔案太大'); const t = f ? await f.text() : $('#bt').value; t.trim() ? doImport(t) : toast('請選擇檔案或貼上文字'); },
+    old: () => sheet('從舊版接續等級', `<p>填入舊版顯示的等級，會補上對應的強化石和天賦點。只能使用一次，舊版的訓練紀錄不會一起帶過來。</p><label class="f">舊版等級<input inputmode="numeric" id="olv"></label><button class="btn r w mt" data-a="doold">接續</button>`), doold: () => { const l = Math.round(+$('#olv').value); if (!(l >= 2 && l <= 60)) return toast('等級請填 2–60'); const g = S.game; if (l > g.lv) { g.stone += (l - g.lv) * 3; g.tp += l - g.lv; g.lv = l; } S.set.migrated = 1; save(); close(); toast(`已接續到等級 ${g.lv}`); },
+    ai: () => { ws.msg = ws.busy ? ws.msg : ''; aiSheet(); }, wsv: d => { ws[d.k] = d.v; ws.msg = ''; const y = $('#sheet').firstElementChild.scrollTop; aiSheet(); $('#sheet').firstElementChild.scrollTop = y; }, wsks: () => { const k = $('#wsk').value.trim(); if (!/^[\w.\-]{20,200}$/.test(k)) return toast('金鑰格式不對，請重新複製'); AIArt.setKey(k); aiSheet(); }, wskd: () => { AIArt.setKey(''); aiSheet(); }, wsgo: () => wsRun(), wsx: () => ws.stop && ws.stop.abort(), wsr: async () => { await AIArt.clear(); ws.msg = '已換回內建畫風'; aiSheet(); },
+    wipe: () => confirmSheet('清除所有資料？', '訓練紀錄、角色和裝備都會刪除，無法復原。建議先匯出備份。', 'dowipe', '全部清除'), dowipe: () => { if (ws.stop) ws.stop.abort(); AIArt.setKey(''); AIArt.clear(); Store.wipe(); S = Store.fresh(); ob = OB0(); A = P = null; stopRest(); close(); tab = 'home'; render(); }
+  };
+  document.addEventListener('click', e => { if (e.target.id === 'sheet' && !sheetLock) return close(); const b = e.target.closest('[data-a]'); if (b && !b.disabled && act[b.dataset.a]) act[b.dataset.a](b.dataset, b); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOn && !sheetLock) close(); });
+  document.addEventListener('input', e => { const t = e.target, d = t.dataset; if (d.o) ob[d.o] = t.value; else if (d.n) inp[S.active.items[S.active.cur].x][d.n] = t.value.replace(',', '.'); else if (d.r) { const f = anim.find(f => f.rg === t); if (f) { f.on = false; draw(f, t.value / 100); const b = t.parentElement.querySelector('[data-a=fplay]'); if (b) b.innerHTML = ic('play'); } } });
+  document.addEventListener('change', e => { const d = e.target.dataset; if (d.s) { S.set[d.s] = e.target.checked ? 1 : 0; save(); render(1); } if (d.c === 'start' && /^\d{4}-\d\d-\d\d$/.test(e.target.value)) { S.start = e.target.value; refresh(); save(); render(1); } });
+
+  // ---------- 畫面 ----------
+  function render(keep, err) {
+    const y = scrollY; if (!S.profile && !ob) ob = OB0();
+    if (tab === 'train' && !S.active) tab = 'home';
+    const full = !!ob || tab === 'train'; $('#nav').style.display = full ? 'none' : '';
+    $('#view').innerHTML = ob ? vOb(err) : ({ home: vHome, train: vTrain, lib: vLib, fight: vFight, gear: vGear, me: vMe })[tab]();
+    if (!full) { const g = S.game, dot = { home: G.daily(S, today()).some(q => q.ok && !q.got) || (g.wkDone && !g.wkChest), fight: g.energy > 0, me: G.achState(S).some(a => a.ok && !a.got), gear: g.tp > 0 || Object.values(g.gear).some(e => { const c = G.upCost(e); return e.lv < G.gearCap(e) && g.gold >= c.gold && g.stone >= c.stone; }) }; $('#nav').innerHTML = `<div>${[['home', '今日', 'home'], ['lib', '圖鑑', 'book'], ['fight', '冒險', 'sword'], ['gear', '裝備', 'gear'], ['me', '我的', 'me']].map(t => `<button data-a="tab" data-v="${t[0]}" ${tab === t[0] ? 'aria-current="page"' : ''}>${ic(t[2])}${t[1]}${dot[t[0]] ? '<span class="dot"></span>' : ''}</button>`).join('')}</div>`; }
+    aim.on = tab === 'fight' && !ob && !S.set.auto; wake(tab === 'train' && !ob); figs(); scrollTo(0, keep ? y : 0);
+  }
+  let lastDay = today();
+  function wakeUp() { if (S.profile && !ob) { const msg = G.tick(S, today()); refresh(); save(); if (msg.length) toast(msg.includes('half') ? `歡迎回來。連續紀錄保留一半，現在是 ${S.game.streak} 週` : '歡迎回來。護符保住了你的連續紀錄'); } }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (today() !== lastDay) { lastDay = today(); wakeUp(); if (!sheetOn) render(1); } else if (tab === 'train') wake(true); });
+  if (history.state && history.state.sheet) history.replaceState(null, '');
+  refresh(); wakeUp(); render(); requestAnimationFrame(loop); AIArt.load().then(n => { if (n && !sheetOn && !ob) render(1); });
+  if ('serviceWorker' in navigator && !window.Capacitor && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => { });
+  window.__app = { get S() { return S; }, get A() { return A; }, get P() { return P; }, act, render, setTab: t => { tab = t; render(); }, aim };
+})();
