@@ -53,15 +53,45 @@
   const dayMin = items => Math.round((items.reduce((a, i) => a + timeOf(i), 0) + 300) / 60);
   function volume(list) { const v = Object.fromEntries(Object.keys(MUS).map(m => [m, 0])); list.forEach(d => d.items.forEach(i => { for (const m in V[i.x]) v[m] += V[i.x][m] * i.sets; })); return v; }
 
-  function build(p, a, week, custom) {
+  // ---- 從訓練紀錄學習（純計算，不另外存狀態，所以舊紀錄也適用） ----
+  const effort = y => y.r + Math.min(4, y.rir === undefined ? 2 : y.rir), mean = l => l.reduce((s, v) => s + v, 0) / l.length;
+  function learn(ss, o) { // o: {today, green, gated, items(name)}
+    const L = { n: 0, ex: {}, mul: {}, cnt: {}, pace: 1, paceN: 0 }, acc = {}, pc = [];
+    [...ss].filter(s => s.done && s.sets.length && Game.diff(s.date, o.today) >= 0 && Game.diff(s.date, o.today) <= 70).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : x.id - y.id).forEach(s => {
+      const plan = s.plan || o.items(s.name) || [], num = {}, den = {}; L.n++;
+      [...new Set(s.sets.map(y => y.x))].forEach(x => {
+        const sets = s.sets.filter(y => y.x === x), mx = Math.max(...sets.map(y => y.w)), work = sets.filter(y => y.w >= mx * .9), pr = L.ex[x], p = plan.find(i => i.x === x);
+        const E = work.map(effort), e = mx ? mx * (1 + Math.min(24, mean(E)) / 30) : 0, sure = work.some(y => y.rir !== undefined && y.rir < 4);
+        L.ex[x] = { e1: e, n: (pr ? pr.n : 0) + 1, date: s.date };
+        if (s.mini || s.rd === 'low' || !p) return; // 迷你版和疲累日不用來判斷組數
+        const drop = work.length > 1 ? 1 - E[E.length - 1] / E[0] : 0, ach = mean(E) - (p.rir === undefined ? 2 : p.rir);
+        let v = 0; if (sets.length > p.sets || (sets.length === p.sets && ach >= p.reps[1] && drop <= .2)) v = 1; else if (sets.length < p.sets) v = -.5; else if (ach >= p.reps[0] && drop <= .2) v = .4;
+        if (drop >= .35 || (pr && pr.e1 && e && sure && e < pr.e1 * .93)) v = -1; // 後面幾組掉很多，或比上次明顯退步
+        for (const m in V[x]) if (V[x][m] >= .5) { num[m] = (num[m] || 0) + v * V[x][m]; den[m] = (den[m] || 0) + V[x][m]; }
+      });
+      for (const m in den) (acc[m] = acc[m] || []).push(Math.max(-1, Math.min(1, num[m] / den[m] + (s.feel ? s.feel * .6 : 0))));
+      const t = s.sets[s.sets.length - 1].t, real = t ? (t - s.id) / 6e4 + 3 : 0, all = plan.reduce((n, i) => n + i.sets, 0);
+      if (!s.mini && real >= 15 && real <= 200 && s.sets.length >= all * .8) { const done = plan.map(i => ({ sets: s.sets.filter(y => y.x === i.x).length, rest: i.rest || 90 })).filter(i => i.sets); if (done.length) pc.push(real / dayMin(done)); }
+    });
+    for (const m in MUS) { const l = (acc[m] || []).slice(-6); L.cnt[m] = l.length; L.mul[m] = o.gated ? 1 : Math.max(.7, Math.min(o.green ? 1.1 : 1.3, 1 + .05 * l.reduce((s, v) => s + v, 0))); }
+    if (pc.length) { const l = pc.slice(-4).sort((x, y) => x - y); L.paceN = l.length; L.pace = Math.max(.75, Math.min(1.35, l[Math.floor((l.length - 1) / 2)])); }
+    return L;
+  }
+  // 適應期校準：課表裡有多少動作已經有紀錄。夠多而且沒有吃不消，就提早離開適應期（新手仍維持兩週練動作）
+  function calib(L, plan, p, a, week) {
+    const xs = [...new Set(plan.list.flatMap(d => d.items.map(i => i.x)))], have = xs.filter(x => L.ex[x]).length, tired = Object.keys(MUS).filter(m => L.mul[m] < .97).length;
+    return { have, total: xs.length, skip: week <= 2 && p.exp !== 'new' && !a.light && !a.minor && !a.gated && have >= xs.length * .8 && tired < 3 };
+  }
+
+  function build(p, a, week, custom, L) {
     const base = Health.program({ ...p, days: Math.min(4, +p.days || 3) }, a, week), lvl = levelOf(p, a), st = styleOf(p, a), notes = [];
     let days = Math.max(2, Math.min(6, +p.days || 3)); if ((p.exp === 'new' || a.light || a.minor) && days > 4) { days = 4; notes.push('先排每週 4 天，等動作和恢復都穩定後再往上加。'); }
     if (lvl !== (p.lvl || 'std')) notes.push(`難度已調整為「${LVL[lvl][0]}」，配合你目前的經驗或身體狀況。`);
     if (p.style === 'str' && st !== 'str') notes.push('最大肌力課表需要穩定的動作基礎，目前先安排均衡訓練。');
-    const mins = [30, 45, 60, 75, 90].includes(+p.mins) ? +p.mins : 60, focus = (p.focus || []).filter(m => MUS[m]).slice(0, 2), ok = allowed(p, a);
-    const wk = Math.max(1, Math.min(8, week)), mult = (p.exp === 'new' ? PHASE_NEW : PHASE)[wk - 1], baseSets = { new: 8, mid: 12, adv: 16 }[p.exp] || 8;
+    const mins = [30, 45, 60, 75, 90].includes(+p.mins) ? +p.mins : 60, pace = L ? L.pace : 1, budget = mins / pace, focus = (p.focus || []).filter(m => MUS[m]).slice(0, 2), ok = allowed(p, a);
+    const wk = L && L.skip ? 3 : Math.max(1, Math.min(8, week)), mult = (p.exp === 'new' ? PHASE_NEW : PHASE)[wk - 1], baseSets = { new: 8, mid: 12, adv: 16 }[p.exp] || 8;
     const rirBase = [3, 3, 2, 2, 2, 1, 1, 3][wk - 1] + LVL[lvl][2], rir = a.gated ? 5 : Math.max(p.exp === 'new' || a.light || a.minor ? 2 : lvl === 'max' ? 0 : 1, rirBase + (p.exp === 'new' ? 1 : 0));
-    const target = {}; for (const m in MUS) target[m] = Math.min(22, baseSets * LVL[lvl][1] * mult * RATIO[m] * (focus.includes(m) ? 1.35 : 1));
+    const target = {}; for (const m in MUS) target[m] = Math.min(22, baseSets * LVL[lvl][1] * mult * RATIO[m] * (focus.includes(m) ? 1.35 : 1) * (L ? wk === 8 ? Math.min(1, L.mul[m]) : L.mul[m] : 1));
     const used = {}, list = SPLIT[days].map(k => {
       const [name, slots] = DAY[k], out = [], add = x => { out.push(x); used[x] = (used[x] || 0) + 1; };
       slots.forEach(s => { const c = PAT[s].filter(x => ok(x) && !out.includes(x)); if (!c.length) return; if (p.exp === 'new' && s !== 'core') c.sort((x, y) => (EX[y].machine || 0) - (EX[x].machine || 0)); add(c.find(x => !used[x]) || c.sort((x, y) => used[x] - used[y])[0]); });
@@ -71,8 +101,8 @@
       return { name, items: out.map(x => ({ x, sets: a.gated ? 1 : 2, reps: a.gated ? [12, 15] : repsOf(x, st, p, a, wk), rest: restOf(x, st), rir: comp(x) ? Math.max(1, rir) : rir })) };
     });
     if (!a.gated) {
-      list.forEach(d => { while (dayMin(d.items) > mins && d.items.length > 3) { let i = d.items.length - 1; while (i > 1 && Object.keys(V[d.items[i].x]).some(m => focus.includes(m) && V[d.items[i].x][m] >= 1)) i--; d.items.splice(i, 1); } d.items.forEach(i => { while (dayMin(d.items) > mins && i.sets > 1) i.sets--; }); });
-      const v = volume(list), cap = x => x === 'deadlift' ? 3 : focus.some(m => V[x][m] >= 1) ? 5 : comp(x) ? (lvl === 'max' || (st === 'str' && main(x)) ? 5 : 4) : 4, roomOf = d => mins * 60 - (d.items.reduce((s, i) => s + timeOf(i), 0) + 300);
+      list.forEach(d => { while (dayMin(d.items) > budget && d.items.length > 3) { let i = d.items.length - 1; while (i > 1 && Object.keys(V[d.items[i].x]).some(m => focus.includes(m) && V[d.items[i].x][m] >= 1)) i--; d.items.splice(i, 1); } d.items.forEach(i => { while (dayMin(d.items) > budget && i.sets > 1) i.sets--; }); });
+      const v = volume(list), cap = x => x === 'deadlift' ? 3 : focus.some(m => V[x][m] >= 1) ? 5 : comp(x) ? (lvl === 'max' || (st === 'str' && main(x)) ? 5 : 4) : 4, roomOf = d => budget * 60 - (d.items.reduce((s, i) => s + timeOf(i), 0) + 300);
       const fill = () => { let guard = 0; while (guard++ < 200) { // 逐組加到最缺的肌群，直到達標或時間用完
         let best = null, bs = .3;
         list.forEach(d => { const room = roomOf(d); d.items.forEach(i => { if (i.sets >= cap(i.x) || 40 + i.rest > room) return; let g = 0; for (const m in V[i.x]) { const w = V[i.x][m], lack = target[m] - v[m]; g += w * (lack >= 1 ? 1 : lack > 0 ? lack : lack > -target[m] * .25 ? -.1 : -.5) * (focus.includes(m) ? 1.3 : 1); } g -= i.sets * .04; if (g > bs) { bs = g; best = i; } }); });
@@ -97,10 +127,10 @@
       }
       if (custom && custom.sig === sig(p)) for (const k in custom.days) if (list[k]) { list[k].items = custom.days[k].filter(i => EX[i.x]).map(i => ({ ...i, rest: restOf(i.x, st), rir: comp(i.x) ? Math.max(1, rir) : rir })); list[k].edited = 1; }
     }
-    list.forEach(d => { d.min = dayMin(d.items); });
+    list.forEach(d => { d.min = Math.round(dayMin(d.items) * pace); });
     const vol = volume(list), short = Object.keys(MUS).filter(m => target[m] >= 4 && vol[m] < target[m] * .6);
     if (short.length && !a.gated) notes.push(`${short.map(m => MUS[m]).join('、')}的組數低於目標。拉長每次時間、增加天數，或減少避開的部位可以補上。`);
-    return { ...base, list, days, rir, lvl, style: st, mins, focus, vol, target, notes, deload: wk === 8, why: why(p, a, { lvl, st, days, rir, mins, focus }), phase: a.gated ? base.phase : wk === 8 ? '恢復週：組數約減半，重量維持' : wk <= 2 ? '適應期：找到合適重量' : wk <= 5 ? '累積期：逐步增加組數' : '進步期：更接近力竭' };
+    return { ...base, list, days, rir, lvl, style: st, mins, focus, vol, target, notes, deload: wk === 8, why: why(p, a, { lvl, st, days, rir, mins, focus }), phase: a.gated ? base.phase : L && L.skip ? '校準完成：已依你的紀錄提早進入累積期' : wk === 8 ? '恢復週：組數約減半，重量維持' : wk <= 2 ? '適應期：找到合適重量' : wk <= 5 ? '累積期：逐步增加組數' : '進步期：更接近力竭' };
   }
   function why(p, a, o) {
     const r = [];
@@ -117,20 +147,29 @@
   // ---- 重量推算 ----
   const e1 = s => s.w * (1 + Math.min(20, s.r + Math.min(4, s.rir === undefined ? 2 : s.rir)) / 30);
   const step = (x, w) => EX[x].bb || EX[x].machine ? (w >= 20 ? 2.5 : 1) : w >= 10 ? 2 : 1;
-  function suggest(x, last, it, rir) { // → {w, up, down}；沒有資料回傳 null
+  function suggest(x, last, it, rir, o = {}) { // o.calib：剛開始練，允許較大調整；o.days：距離上次幾天
+    const n = suggest0(x, last, it, rir, o); if (!n || !(o.days >= 21)) return n;
+    const w = Math.max(...last.map(s => s.w)), v = Math.min(n.w, w) * .9; return { w: Math.max(step(x, v), Math.round(v / step(x, v)) * step(x, v)), brk: 1 }; // 停練 3 週以上先降一成
+  }
+  function suggest0(x, last, it, rir, o) { // → {w, up, down}；沒有資料回傳 null
     if (!last || !last.length) return null; const mx = Math.max(...last.map(s => s.w)); if (!mx) return null;
     const top = last.filter(s => s.w === mx), avg = top.reduce((a, s) => a + s.r, 0) / top.length, rd = v => Math.max(step(x, v), Math.round(v / step(x, v)) * step(x, v));
-    if (avg < it.reps[0] - 2 || avg > it.reps[1] + 2) { const e = Math.max(...last.filter(s => s.w).map(e1)); return { w: rd(e / (1 + ((it.reps[0] + it.reps[1]) / 2 + rir) / 30)), re: 1 }; } // 次數範圍改變：用估計 1RM 換算
-    const n = Health.nextLoad(last, it.reps[1], rir); if (!n) return null;
-    return n.up ? { w: Math.max(mx + step(x, mx), rd(n.w)), up: 1 } : n.down ? { w: Math.min(mx, rd(n.w)), down: 1 } : { w: mx };
+    if (avg < it.reps[0] - 3 || avg > it.reps[1] + 4) { const e = Math.max(...last.filter(s => s.w).map(e1)); return { w: rd(Math.min(mx * 1.25, e / (1 + ((it.reps[0] + it.reps[1]) / 2 + rir) / 30))), re: 1 }; } // 次數範圍改變：用估計 1RM 換算
+    // 用「實際次數＋還能做幾下」推算：在目標餘力下，這個重量做得到幾下
+    const E = mean(top.map(effort)), ach = E - rir, [lo, hi] = it.reps, want = n => mx * (1 + Math.min(24, E) / 30) / (1 + (n + rir) / 30), st = step(x, mx);
+    if (ach >= hi + 2 || (ach >= hi && top.length > 1)) { const cap = ach >= hi + 2 ? o.calib ? 1.2 : 1.1 : 1.05; return { w: Math.max(mx + st, rd(Math.min(mx * cap, want(lo + (hi - lo) / 3)))), up: 1 }; }
+    if (ach < lo - 1) return { w: Math.max(st, Math.min(mx - st, rd(Math.max(mx * .9, want(lo + 1))))), down: 1 };
+    return { w: mx, hold: 1 };
   }
   const warmup = (x, w) => !EX[x].bb || w < 40 ? '' : `空槓 × 10、${[.5, .7, .85].map((k, i) => `${Math.max(20, Math.round(w * k / 2.5) * 2.5)} 公斤 × ${[6, 4, 2][i]}`).join('、')}`;
   const SRC = [
+    ['Bartolomei 2024 依恢復感受調整組數的試驗（24 人，10 週）', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11343444/', '依恢復狀況調整組數，效果和固定課表相近、沒有比較好。所以 App 調整組數是為了配合你的負荷能力，不保證進步更快。', 0],
+    ['2024 成人身體活動能量消耗表', 'https://pacompendium.com/conditioning-exercise', '一般重訓（多個動作、8–15 下）約 3.5 METs，用來估計傳到 Apple 健康的熱量。', 0],
     ['Pelland 2026 訓練量與頻率的劑量反應（67 項研究）', 'https://link.springer.com/10.1007/s40279-026-02432-5', '協同肌群以半組計算最能解釋結果；每週組數越多，增肌與肌力都越好但效益遞減，肌力遞減得更明顯。', 0],
     ['Robinson 2024 接近力竭程度的統合迴歸', 'https://rke.abertay.ac.uk/en/publications/exploring-the-dose-response-relationship-between-estimated-resist/', '越接近力竭，增肌越多；肌力進步則不太受影響。作者提醒屬探索性分析。', 0],
     ['Lopez 2021 重量與次數的網絡統合分析（28 項研究）', 'https://pubmed.ncbi.nlm.nih.gov/33433148/', '增肌在不同重量下效果相近；提升最大肌力以較大重量較好。', 0],
     ['Singer 2024 組間休息統合分析（9 項研究）', 'https://www.frontiersin.org/articles/10.3389/fspor.2024.1429789/full', '休息超過 60 秒對增肌略有利，超過 90 秒沒有明顯額外好處。', 0],
     ['Hickmott 2022 自動調節重量與訓練量', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8762534', '依「還能做幾下」調整重量，肌力進步和固定百分比課表相近。', 0],
     ['Coleman 2024 中途停練一週的試驗', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10809978/', '完全停練一週沒有增肌好處，下肢肌力進步較少，所以第 8 週採減量而不是停練。', 0]];
-  window.Plan = { MUS, V, LVL, STY, SRC, build, volume, alternatives, suggest, warmup, sig, comp, dayMin, allowed, repsOf, styleOf, e1 };
+  window.Plan = { learn, calib, effort, restOf, MUS, V, LVL, STY, SRC, build, volume, alternatives, suggest, warmup, sig, comp, dayMin, allowed, repsOf, styleOf, e1 };
 })();

@@ -2,7 +2,7 @@
   const $ = q => document.querySelector(q), { ic } = Art, G = Game;
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fx = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toString(), clamp = (n, a, b) => Math.min(b, Math.max(a, n));
-  let S = Store.load(), tab = 'home', gearTab = 'gear', libF = 'all', A = null, P = null, saveOk = true, ob = null, ready = 'ok';
+  let S = Store.load(), tab = 'home', gearTab = 'gear', libF = 'all', A = null, P = null, L = null, saveOk = true, ob = null, ready = 'ok';
   const today = () => G.dkey();
   const inApp = () => !!window.Capacitor || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
@@ -26,7 +26,11 @@
 
   function refresh() {
     if (!S.profile) { A = P = null; return; }
-    A = Health.assess(S.profile); S.gated = A.gated; P = Plan.build(S.profile, A, week(), S.custom);
+    A = Health.assess(S.profile); S.gated = A.gated;
+    const w = week(), P0 = Plan.build(S.profile, A, w, S.custom); // 沒有存目標的舊紀錄，用同名課表當目標
+    L = Plan.learn(S.sessions, { today: today(), green: S.profile.exp === 'new' || A.light || A.minor, gated: A.gated, items: n => (P0.list.find(d => d.name === n) || {}).items });
+    const c = Plan.calib(L, P0, S.profile, A, w); L.skip = c.skip; P = Plan.build(S.profile, A, w, S.custom, L); P.calib = c;
+    if (w <= 2 && !c.skip && !A.gated) P.phase = `適應期：找到合適重量，已記錄 ${c.have}／${c.total} 個動作`;
   }
   const week = () => (((Math.floor(G.diff(G.wkey(S.start), today()) / 7) % 8) + 8) % 8) + 1;
   const planOf = i => P.list[((i % P.list.length) + P.list.length) % P.list.length];
@@ -86,15 +90,16 @@
   const sess = () => S.active && S.sessions.find(x => x.id === S.active.id);
   function lastOf(id, not) { for (let i = S.sessions.length - 1; i >= 0; i--) { const x = S.sessions[i]; if (x.id === not) continue; const a = x.sets.filter(y => y.x === id); if (a.length) return { date: x.date, sets: a }; } return null; }
   const baseOf = id => S.base[id] ? { sets: [{ w: S.base[id].w, r: S.base[id].r, rir: 1 }], base: 1 } : null;
+  const sug = (x, l, it) => l && Plan.suggest(x, l.sets, it, it.rir === undefined ? P.rir : it.rir, { calib: !L.ex[x] || L.ex[x].n <= 2, days: l.date ? G.diff(l.date, today()) : 0 });
   let inp = {}, editing = null;
   function defaults(it) {
-    const x = EX[it.x], cur = sess().sets.filter(y => y.x === it.x), l = lastOf(it.x, S.active.id) || baseOf(it.x), n = l && Plan.suggest(it.x, l.sets, it, it.rir === undefined ? P.rir : it.rir), c = cur[cur.length - 1];
+    const x = EX[it.x], cur = sess().sets.filter(y => y.x === it.x), l = lastOf(it.x, S.active.id) || baseOf(it.x), n = sug(it.x, l, it), c = cur[cur.length - 1];
     return { w: c ? c.w : n ? n.w : 0, r: c ? c.r : it.reps[0], rir: 2, bw: x.bw };
   }
   function vTrain() {
-    const a = S.active, s = sess(), it = a.items[a.cur], x = EX[it.x], rirT = it.rir === undefined ? P.rir : it.rir, ds = s.sets.filter(y => y.x === it.x), l = lastOf(it.x, a.id) || baseOf(it.x), n = l && Plan.suggest(it.x, l.sets, it, rirT), u = x.time ? '秒' : '下';
+    const a = S.active, s = sess(), it = a.items[a.cur], x = EX[it.x], rirT = it.rir === undefined ? P.rir : it.rir, ds = s.sets.filter(y => y.x === it.x), l = lastOf(it.x, a.id) || baseOf(it.x), n = sug(it.x, l, it), u = x.time ? '秒' : '下';
     if (!inp[it.x]) inp[it.x] = defaults(it); const v = inp[it.x], full = ds.length >= it.sets && editing === null;
-    const adv = !l ? (x.bw ? '第一次做：先求動作穩定。' : `第一次做：選一個做完 ${it.reps[0]} 下，還能再做 3 下以上的重量。`) : n && n.re ? `依${l.base ? '你填的重量' : '上次成績'}推算，${it.reps[0]}–${it.reps[1]} 下建議用 ${n.w} 公斤。` : n && n.up ? `上次全部達標，今天可以試 ${n.w} 公斤。` : n && n.down ? `上次有點吃力，今天先用 ${n.w} 公斤把動作做穩。` : `上次：${l.sets.map(y => (y.w ? y.w + ' 公斤 ' : '') + y.r + ' ' + u).join('、')}`;
+    const adv = !l ? (x.bw ? '第一次做：先求動作穩定。' : `第一次做：選一個做完 ${it.reps[0]} 下，還能再做 3 下以上的重量。`) : n && n.brk ? `隔了一段時間，今天先用 ${n.w} 公斤找回手感。` : n && n.re ? `依${l.base ? '你填的重量' : '上次成績'}推算，${it.reps[0]}–${it.reps[1]} 下建議用 ${n.w} 公斤。` : n && n.up ? `上次做得比目標輕鬆，今天試 ${n.w} 公斤。` : n && n.down ? `上次次數低於目標，今天先用 ${n.w} 公斤。` : `上次：${l.sets.map(y => (y.w ? y.w + ' 公斤 ' : '') + y.r + ' ' + u).join('、')}。${n && n.hold ? '重量剛好，今天每組試著多做 1 下。' : ''}`;
     return `<div class="row sp"><div><h1>${x.n}</h1><p class="sub">${x.mt}${x.note ? ' · ' + x.note : ''}</p></div><button class="btn s" data-a="leave">離開</button></div>
       <div class="exn">${a.items.map((i, k) => { const c = s.sets.filter(y => y.x === i.x).length; return `<button data-a="goto" data-i="${k}" class="${k === a.cur ? 'on' : ''} ${c >= i.sets ? 'dn' : ''}">${EX[i.x].n} ${c}/${i.sets}</button>`; }).join('')}</div>
       <div class="mt">${figBlock(it.x)}</div><button class="lnk" data-a="info" data-x="${it.x}">調整步驟與發力感受</button>
@@ -109,7 +114,7 @@
   function begin(mini) {
     const t = planOf(S.next); let items = t.items.map((i, k) => ({ x: i.x, sets: Math.max(1, i.sets + (mini ? 0 : ready === 'low' ? -1 : ready === 'good' && k < 2 ? 1 : 0)), reps: [...i.reps], rest: i.rest, rir: i.rir + (ready === 'low' ? 1 : 0) }));
     if (mini) { const seen = new Set(); items = items.filter(i => { const k = EX[i.x].g; if (seen.has(k) || k === 'core') return false; seen.add(k); return true; }).slice(0, 3); while (items.length < 3) { const m = t.items.find(i => !items.some(j => j.x === i.x)); if (!m) break; items.push({ ...m }); } items.forEach(i => i.sets = 1); }
-    const id = Date.now(); S.sessions.push({ id, date: today(), name: t.name, mini: !!mini, done: false, sets: [] });
+    const id = Date.now(); S.sessions.push({ id, date: today(), name: t.name, mini: !!mini, done: false, rd: ready, feel: 0, hk: 0, plan: items.map(i => ({ ...i, reps: [...i.reps] })), sets: [] });
     S.active = { id, items, cur: 0, total: items.reduce((a, i) => a + i.sets, 0) }; inp = {}; editing = null; save(); tab = 'train'; render();
   }
   function logSet() {
@@ -117,7 +122,7 @@
     if (!isFinite(w) || w < 0 || w > 999 || !isFinite(r) || r < 1 || r > 999) return toast('請填正確的重量和次數');
     if (!w && !x.bw) return toast('請先填這次用的重量');
     if (editing !== null) { const y = s.sets.filter(y => y.x === it.x)[editing]; Object.assign(y, { w, r: Math.round(r), rir: v.rir }); editing = null; save(); return render(1); }
-    const set = { x: it.x, w, r: Math.round(r), rir: v.rir }; s.sets.push(set); const got = G.onSet(S, s, set);
+    const set = { x: it.x, w, r: Math.round(r), rir: v.rir, t: Date.now() }; s.sets.push(set); const got = G.onSet(S, s, set);
     toast(got ? lootText(got) + (got.up ? `，升到等級 ${S.game.lv}` : '') : '已記錄。今天的獎勵已達上限'); beep(660); buzz(30); after();
     if (s.sets.filter(y => y.x === it.x).length >= it.sets && S.active.cur < S.active.items.length - 1) S.active.cur++;
     if (!S.active.items.every(i => s.sets.filter(y => y.x === i.x).length >= i.sets)) startRest(it.rest || x.rest); save(); render();
@@ -128,8 +133,61 @@
     const partial = !s.mini && n < S.active.total * .6; if (partial) s.mini = true;
     s.done = true; const r = sum(G.onSession(S, s)), first = Object.keys(r).length > 1, prs = [];
     new Set(s.sets.map(y => y.x)).forEach(id => { const best = a => Math.max(0, ...a.filter(y => y.w > 0).map(y => y.w * (1 + Math.min(y.r, 15) / 30))); const old = S.sessions.filter(z => z !== s).flatMap(z => z.sets.filter(y => y.x === id)), now = best(s.sets.filter(y => y.x === id)); if (old.length && now > best(old) && best(old) > 0) prs.push(EX[id].n); });
-    if (!s.mini) S.next++; S.active = null; after(); tab = 'home'; render();
-    sheet('訓練完成', `<div style="text-align:center">${Art.hero(S.game)}</div><p>完成 ${n} 組，${new Set(s.sets.map(y => y.x)).size} 個動作。${partial ? '組數較少，所以算迷你版，同樣計入本週天數。' : ''}</p>${prs.length ? `<p class="mt6"><b class="teal">個人新高：</b>${prs.join('、')}</p>` : ''}<div class="hint">${first ? lootHtml(r) : '今天已經領過課表獎勵，這次只保留紀錄。'}</div>${r.up ? `<p class="mt b red">升到等級 ${S.game.lv}，得到天賦點 ${r.up} 點</p>` : ''}<button class="btn r w mt" data-a="tofight">去打怪，鬥氣 ${S.game.energy}</button><button class="btn w mt" data-a="close">先休息</button>`);
+    if (!s.mini) S.next++; S.active = null; const P0 = P; refresh(); after(); tab = 'home'; render();
+    fin = { s, P0, top: `<div style="text-align:center">${Art.hero(S.game)}</div><p>完成 ${n} 組，${new Set(s.sets.map(y => y.x)).size} 個動作。${partial ? '組數較少，所以算迷你版，同樣計入本週天數。' : ''}</p>${prs.length ? `<p class="mt6"><b class="teal">個人新高：</b>${prs.join('、')}</p>` : ''}<div class="hint">${first ? lootHtml(r) : '今天已經領過課表獎勵，這次只保留紀錄。'}</div>${r.up ? `<p class="mt b red">升到等級 ${S.game.lv}，得到天賦點 ${r.up} 點</p>` : ''}` }; finSheet();
+  }
+  // ---- 依紀錄調整下次 ----
+  let fin = null;
+  function finSheet() {
+    const { s, P0, top } = fin;
+    sheet('訓練完成', `${top}<h2 class="sec">今天的份量</h2><div class="chips mt6">${[[1, '太輕鬆'], [0, '剛好'], [-1, '太吃力']].map(o => `<button class="chip" data-a="feel" data-v="${o[0]}" aria-pressed="${s.feel === o[0]}">${o[1]}</button>`).join('')}</div>${adjHtml(s, P0)}
+      <button class="btn r w mt" data-a="tofight">去打怪，鬥氣 ${S.game.energy}</button>${isIOS() ? `<button class="btn w mt" data-a="hk" data-id="${s.id}">傳到 Apple 健康</button>` : ''}<button class="btn w mt" data-a="close">先休息</button>`);
+  }
+  function adjHtml(s, P0) {
+    const all = P.list.flatMap(d => d.items), rows = [...new Set(s.sets.map(y => y.x))].map(x => {
+      const it = all.find(i => i.x === x) || (s.plan || []).find(i => i.x === x); if (!it) return '';
+      const sets = s.sets.filter(y => y.x === x), mx = Math.max(...sets.map(y => y.w)), n = sug(x, { sets, date: s.date }, it), u = EX[x].time ? '秒' : '下';
+      if (!n) { const easy = sets.reduce((a, y) => a + (EX[x].time ? y.r : Plan.effort(y) - it.rir), 0) / sets.length >= it.reps[1]; return `<div class="li"><span class="g1"><b>${EX[x].n}</b><br><span class="sub">${easy ? EX[x].time ? '已達目標上限，換較難的動作或加重' : '已達目標上限，下次可以加一點重量' : `每組往 ${it.reps[1]} ${u}前進`}</span></span></div>`; }
+      return `<div class="li"><span class="g1"><b>${EX[x].n}</b><br><span class="sub">${n.brk ? '隔了一段時間，先降一點' : n.re ? '下次次數範圍不同，重新換算' : n.up ? '比目標輕鬆' : n.down ? '次數低於目標' : '重量剛好，先多做 1 下'}</span></span><b class="num">${n.w === mx ? '' : fx(mx) + ' → '}${fx(n.w)} 公斤</b></div>`;
+    }).join('');
+    const tot = p => { const o = {}; p.list.forEach(d => d.items.forEach(i => o[i.x] = (o[i.x] || 0) + i.sets)); return o; }, a = P0 ? tot(P0) : {}, b = tot(P), diff = P0 ? [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(x => (a[x] || 0) !== (b[x] || 0)) : [];
+    return `<h2 class="sec">下次的重量</h2>${rows}${P0 ? `<h2 class="sec">每週組數</h2>${diff.length ? diff.map(x => `<div class="li"><span class="g1">${EX[x].n}</span><b class="num">${a[x] || 0} → ${b[x] || 0} 組</b></div>`).join('') : `<p class="mt6">維持不變。${P.list.some(d => d.edited) ? '你手動改過的課表不會自動調整組數。' : '持續練幾次，組數會依你的表現慢慢增減。'}</p>`}` : ''}`;
+  }
+  function learnHtml() {
+    if (A.gated || !L.n) return A.gated ? '' : '<div class="card"><h2>依你的紀錄調整</h2><p class="mt6">完成第一次訓練後，這裡會依實際重量、次數和餘力更新課表。</p></div>';
+    const up = [], dn = []; for (const m in Plan.MUS) { const v = Math.round((L.mul[m] - 1) * 100); if (v >= 3) up.push(`${Plan.MUS[m]} +${v}%`); else if (v <= -3) dn.push(`${Plan.MUS[m]} ${v}%`); }
+    const q = Object.keys(Plan.MUS).filter(m => L.cnt[m] >= 3), av = q.length >= 5 ? q.reduce((s, m) => s + L.mul[m], 0) / q.length : 1, green = S.profile.exp === 'new' || A.light || A.minor;
+    return `<div class="card"><h2>依你的紀錄調整</h2><p class="mt6">參考最近 ${L.n} 次訓練，課表裡 ${P.calib.have}／${P.calib.total} 個動作有紀錄。</p><div class="bar mt6"><i style="width:${P.calib.have / P.calib.total * 100}%"></i></div>
+      ${up.length ? `<p class="mt6"><b class="teal">目標組數增加：</b>${up.join('、')}</p>` : ''}${dn.length ? `<p class="mt6"><b class="red">目標組數減少：</b>${dn.join('、')}</p>` : ''}${!up.length && !dn.length ? '<p class="mt6">各部位組數目前維持原本安排。</p>' : ''}
+      ${L.paceN && Math.abs(L.pace - 1) >= .08 ? `<p class="mt6">你的實際時間約是預估的 ${Math.round(L.pace * 100)}%，課表長度已照你的步調重排。</p>` : ''}
+      ${av >= 1.15 && !green && S.profile.lvl !== 'max' ? '<div class="hint">最近的訓練你都還有餘裕，可以考慮把難度調高一級。</div>' : av <= .87 && S.profile.lvl !== 'easy' ? '<div class="hint">最近的訓練偏吃力，建議把難度調低一級，或多休息一天。</div>' : ''}</div>`;
+  }
+  // ---- Apple 健康：網頁不能直接寫入，交給 iPhone 內建的「捷徑」 ----
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), HK = 'GymQuest';
+  let hk = null;
+  function hkData(s) {
+    const t = (s.sets[s.sets.length - 1] || {}).t, xs = [...new Set(s.sets.map(y => y.x))], est = Math.round(s.sets.reduce((a, y) => a + 40 + Plan.restOf(y.x, P.style), 0) / 60 + xs.length * 1.5 + 5);
+    const min = t ? clamp(Math.round((t - s.id) / 6e4) + 1, 5, 240) : clamp(est, 5, 240); return { min, est: !t, kcal: hkCal(min) };
+  }
+  const hkCal = min => A.energy && !S.set.hide ? Math.round((3.5 - 1) * S.profile.w * min / 60) : 0; // 重訓 3.5 METs，扣掉休息本來就會消耗的 1 MET
+  const hkUrl = () => `shortcuts://run-shortcut?name=${HK}&input=text&text=${encodeURIComponent(JSON.stringify({ ago: Math.max(0, Math.round((Date.now() - hk.s.id) / 6e4)), minutes: hk.min, kcal: hk.kcal }))}`;
+  function hkSheet() {
+    const s = hk.s, d = new Date(s.id), show = A.energy && !S.set.hide;
+    sheet('傳到 Apple 健康', `<p>${esc(s.name)}，${s.date} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 開始</p>${s.hk ? '<div class="hint">這次訓練已經傳過，再傳一次會重複記錄。</div>' : ''}
+      <label class="f">時間（分鐘）<input inputmode="numeric" data-h="min" value="${hk.min}"></label>${show ? `<label class="f">活動熱量（大卡，估計值）<input inputmode="numeric" data-h="kcal" value="${hk.kcal}"></label>` : ''}${hk.est ? '<p class="sub mt6">這是舊紀錄，沒有存結束時間，分鐘數是推估的，可以自己改。</p>' : ''}
+      <a class="btn r w mt" id="hkgo" style="display:block;text-decoration:none;text-align:center" href="${hkUrl()}" data-a="hksent">用捷徑傳送</a><p class="sub mt">會開啟「捷徑」App，寫入一筆「傳統肌力訓練」。健康 App 沒有重量和次數的欄位，那些紀錄只留在這裡。如果 Apple Watch 已經記錄這次訓練，就不用再傳。</p><button class="lnk" data-a="hkhelp">查看捷徑設定步驟</button>`);
+  }
+  function hkHelp() {
+    sheet('設定 Apple 健康', `${isIOS() ? '' : '<div class="hint">這個功能只能在 iPhone 使用。</div>'}<p>Apple 不讓網頁 App 直接寫入健康資料，所以要在 iPhone 內建的「捷徑」App 建立一次捷徑，之後每次按一下就能傳。</p><ol class="steps mt">
+      <li>打開「捷徑」，按右上角 +，把名稱改成 <b>${HK}</b>，大小寫要一樣。</li>
+      <li>加入動作<b>「從輸入取得辭典」</b>（Get Dictionary from Input），輸入選「捷徑輸入」。</li>
+      <li>加入<b>「取得辭典值」</b>（Get Dictionary Value），鍵值填 <b>ago</b>。</li>
+      <li>加入<b>「調整日期」</b>（Adjust Date）：日期選「目前日期」，選「減去」，數量選上一步的「辭典值」，單位選「分鐘」。</li>
+      <li>再加入「取得辭典值」，鍵值填 <b>minutes</b>，來源改選第 2 步的「辭典」。</li>
+      <li>再加入「取得辭典值」，鍵值填 <b>kcal</b>，來源同樣選第 2 步的「辭典」。</li>
+      <li>加入<b>「記錄體能訓練」</b>（Log Workout）並展開所有欄位：類型選「傳統肌力訓練」，日期選第 4 步「調整後的日期」，時間長度選 minutes 的值、單位「分鐘」，卡路里選 kcal 的值、單位「大卡」，距離填 <b>0</b>。每一格都要有值，空白會執行失敗。</li></ol>
+      <p class="mt">第一次傳送時，iPhone 會詢問是否允許寫入健康資料，請選允許。沒有出現紀錄時，到「設定」→「健康」→「資料取用與裝置」→「捷徑」，打開體能訓練和動態能量。</p><p class="sub mt6">不同 iOS 版本的動作名稱可能略有不同，找不到時用括號內的英文搜尋。</p>
+      <button class="btn w mt" data-a="hkname">複製名稱 ${HK}</button><button class="btn r w mt" data-a="hkok">設定好了</button>`);
   }
   // 休息倒數
   let rt = null;
@@ -199,6 +257,7 @@
       <h2 class="sec">成就 ${ach.filter(a => a.got).length}/${ach.length}</h2>${ach.sort((a, b) => (b.ok && !b.got) - (a.ok && !a.got) || a.got - b.got).map(a => `<div class="li"><span class="tick ${a.ok ? 'on' : ''}">${ic('check', 's')}</span><span class="g1"><b>${a.n}</b><br><span class="sub">${a.d}</span></span>${a.got ? '<span class="sub">已領</span>' : `<button class="btn s" data-a="ach" data-id="${a.id}" ${a.ok ? '' : 'disabled'}>金幣 ${a.gold}</button>`}</div>`).join('')}
       <h2 class="sec">設定</h2>${[['sound', '音效'], ['vib', '震動'], ['auto', '不用抓時機，自動每 3 招爆擊 1 次'], ['hide', '隱藏體重、BMI 與熱量']].map(x => `<label class="li"><span class="g1">${x[1]}</span><input type="checkbox" data-s="${x[0]}" ${S.set[x[0]] ? 'checked' : ''} style="width:24px;height:24px"></label>`).join('')}
       ${inApp() ? '' : '<button class="btn w mt" data-a="install">安裝到手機主畫面</button>'}
+      <h2 class="sec">Apple 健康</h2><p class="sub">把重訓的時間和估計熱量記到 iPhone 的健康 App。</p><button class="btn w mt" data-a="hkset">查看設定步驟</button>
       <h2 class="sec">備份</h2><p class="sub">紀錄只存在這支手機的這個瀏覽器或 App 裡。換手機或清除資料前，先匯出備份。</p><div class="row mt"><button class="btn w" data-a="export">匯出備份</button><button class="btn w" data-a="import">匯入備份</button></div>${S.set.migrated ? '' : '<button class="lnk" data-a="old">從舊版接續等級</button><br>'}<button class="lnk" data-a="src">建議的依據與來源</button><br><button class="lnk red" data-a="wipe">清除所有資料</button><div class="row sp mt"><span class="sub">版本 ${APP_VERSION}</span><button class="btn s" data-a="chk">檢查更新</button></div>`;
   }
   function assessHtml() {
@@ -255,8 +314,9 @@
     const edited = P.list.some(d => d.edited);
     return `<div class="row sp"><h1>我的課表</h1><button class="btn s" data-a="tab" data-v="home">返回</button></div>
       <div class="card"><div class="row sp"><h2>${Plan.LVL[P.lvl][0]}・${Plan.STY[P.style][0]}</h2><span class="tag">第 ${week()} 週，共 8 週</span></div><p class="mt6">${P.phase}</p>${P.notes.map(n => `<div class="hint">${n}</div>`).join('')}<button class="btn p w mt" data-a="tune">調整難度與目標</button></div>
+      ${learnHtml()}
       <h2 class="sec">為什麼這樣排</h2>${P.why.map(w => `<p class="mt6">${w}</p>`).join('')}<button class="lnk" data-a="src">查看研究來源</button>
-      ${A.gated ? '' : P.list.map((d, k) => `<div class="card"><div class="row sp"><h2>${d.name}</h2><span class="sub">約 ${d.min} 分鐘</span></div>${d.items.map((i, j) => `<button class="li" data-a="pi" data-k="${k}" data-j="${j}"><span class="g1"><b>${EX[i.x].n}</b><br><span class="sub">${i.reps[0]}–${i.reps[1]} ${unit(i.x)}，留 ${i.rir} 下，休息 ${i.rest} 秒</span></span><b class="num">${i.sets} 組</b></button>`).join('')}<button class="btn w s mt6" data-a="padd" data-k="${k}">加動作</button></div>`).join('')}
+      ${A.gated ? '' : P.list.map((d, k) => `<div class="card"><div class="row sp"><h2>${d.name}</h2><span class="sub">約 ${d.min} 分鐘</span></div>${d.items.map((i, j) => `<button class="li" data-a="pi" data-k="${k}" data-j="${j}"><span class="g1"><b>${EX[i.x].n}</b><br><span class="sub">${i.reps[0]}–${i.reps[1]} ${unit(i.x)}，留 ${i.rir} 下，休息 ${i.rest} 秒${(n => n ? `<br><b class="teal">建議 ${fx(n.w)} 公斤</b>` : '')(sug(i.x, lastOf(i.x) || baseOf(i.x), i))}</span></span><b class="num">${i.sets} 組</b></button>`).join('')}<button class="btn w s mt6" data-a="padd" data-k="${k}">加動作</button></div>`).join('')}
       ${edited ? '<button class="lnk" data-a="preset">恢復成自動安排</button>' : '<p class="sub mt">點任何動作可以改組數、次數或換動作。改過的那一天會固定，不再隨週數自動調整組數。</p>'}
       <h2 class="sec">每週各肌群組數</h2><p class="sub">本週完成／課表安排。協同出力的肌群以半組計。</p>${Object.entries(Plan.MUS).map(([m, n]) => `<div class="vol"><b>${n}</b><div class="bar"><i style="width:${P.vol[m] ? Math.min(100, done[m] / P.vol[m] * 100) : 0}%"></i></div><span class="num">${fx(done[m])}／${fx(P.vol[m])}</span></div>`).join('')}`;
   }
@@ -372,14 +432,18 @@
     ob: d => { if (d.m) { const a = ob[d.k], i = a.indexOf(d.v); i < 0 ? a.push(d.v) : a.splice(i, 1); } else ob[d.k] = d.v; render(1); },
     weigh: () => sheet('記錄體重', `<label class="f">體重（公斤）<input inputmode="decimal" id="wkg" value="${S.profile.w}"></label><label class="f">腰圍（公分，可不填）<input inputmode="decimal" id="wws" value=""></label><p class="sub mt6">在肚臍高度附近、骨盆上緣與肋骨下緣中間，自然吐氣後量。</p><button class="btn r w mt" data-a="wsave">儲存</button>`),
     wsave: () => { const kg = +$('#wkg').value, ws = $('#wws').value.trim(), e = Health.validate({ ...S.profile, w: kg, waist: ws || S.profile.waist }); if (e.length) return toast(e[0]); S.profile.w = kg; if (ws) S.profile.waist = +ws; putWeight(kg, ws ? +ws : ''); refresh(); save(); close(); toast('已更新，建議也重新計算了'); },
-    hist: d => { const x = S.sessions.find(x => x.id === +d.id); if (!x) return; const by = {}; x.sets.forEach(y => (by[y.x] = by[y.x] || []).push(y)); sheet(x.name, `<p class="sub">${x.date}</p>${Object.entries(by).map(([k, a]) => `<div class="li"><span class="g1"><b>${EX[k].n}</b><br><span class="num">${a.map(y => (y.w ? y.w + ' 公斤 × ' : '') + y.r + (EX[k].time ? ' 秒' : '')).join('、')}</span></span></div>`).join('')}`); },
+    hist: d => { const x = S.sessions.find(x => x.id === +d.id); if (!x) return; const by = {}; x.sets.forEach(y => (by[y.x] = by[y.x] || []).push(y)); sheet(x.name, `<p class="sub">${x.date}</p>${Object.entries(by).map(([k, a]) => `<div class="li"><span class="g1"><b>${EX[k].n}</b><br><span class="num">${a.map(y => (y.w ? y.w + ' 公斤 × ' : '') + y.r + (EX[k].time ? ' 秒' : '')).join('、')}</span></span></div>`).join('')}${x.done && !A.gated ? adjHtml(x) : ''}${x.done && isIOS() ? `<button class="btn w mt" data-a="hk" data-id="${x.id}">${x.hk ? '再次傳到 Apple 健康' : '傳到 Apple 健康'}</button>` : ''}`); },
     install: installSheet, dip: async () => { if (dip) { dip.prompt(); await dip.userChoice; dip = null; close(); } }, src: srcSheet, export: exportData, copy: async () => { try { await navigator.clipboard.writeText($('#bk').value); toast('已複製'); } catch (e) { $('#bk').select(); toast('請長按文字手動複製'); } },
     import: () => sheet('匯入備份', `<p>${S.profile ? '匯入後會取代這支手機目前的紀錄。' : '選擇備份檔，或貼上備份文字。'}</p><input type="file" id="bf" accept=".json,application/json,text/plain" class="mt" style="width:100%"><textarea id="bt" rows="4" class="mt" placeholder="或在這裡貼上備份文字"></textarea><button class="btn r w mt" data-a="doimp">匯入</button>`), doimp: async () => { const f = $('#bf').files[0]; if (f && f.size > 2e7) return toast('檔案太大'); const t = f ? await f.text() : $('#bt').value; t.trim() ? doImport(t) : toast('請選擇檔案或貼上文字'); },
     old: () => sheet('從舊版接續等級', `<p>填入舊版顯示的等級，會補上對應的強化石和天賦點。只能使用一次，舊版的訓練紀錄不會一起帶過來。</p><label class="f">舊版等級<input inputmode="numeric" id="olv"></label><button class="btn r w mt" data-a="doold">接續</button>`), doold: () => { const l = Math.round(+$('#olv').value); if (!(l >= 2 && l <= 60)) return toast('等級請填 2–60'); const g = S.game; if (l > g.lv) { g.stone += (l - g.lv) * 3; g.tp += l - g.lv; g.lv = l; } S.set.migrated = 1; save(); close(); toast(`已接續到等級 ${g.lv}`); },
+    feel: d => { if (!fin) return; fin.s.feel = +d.v; refresh(); save(); const y = $('#sheet').firstElementChild.scrollTop; finSheet(); $('#sheet').firstElementChild.scrollTop = y; },
+    hk: d => { const s = S.sessions.find(x => x.id === +d.id); if (!s || !s.sets.length) return; hk = { s, ...hkData(s) }; S.set.hk ? hkSheet() : hkHelp(); }, hkhelp: hkHelp, hkok: () => { S.set.hk = 1; save(); hk ? hkSheet() : close(); }, hkset: () => { hk = null; hkHelp(); },
+    hkname: async () => { try { await navigator.clipboard.writeText(HK); toast('已複製'); } catch (e) { toast('請手動輸入 ' + HK); } },
+    hksent: (d, el) => { el.href = hkUrl(); hk.s.hk = 1; save(); },
     ready: d => { ready = d.v; render(1); },
     setn: d => { const it = S.active.items[S.active.cur], n = sess().sets.filter(y => y.x === it.x).length, v = clamp(it.sets + +d.d, Math.max(1, n), 8); S.active.total += v - it.sets; it.sets = v; save(); render(1); },
     swapx: () => { const it = S.active.items[S.active.cur]; sheet('換成其他動作', pickList(Plan.alternatives(it.x, S.profile, A).filter(x => !S.active.items.some(i => i.x === x)), 'doswap', '')); },
-    doswap: d => { const a = S.active, it = a.items[a.cur]; if (!EX[d.x] || sess().sets.some(y => y.x === it.x)) return close(); it.x = d.x; it.reps = Plan.repsOf(d.x, P.style, S.profile, A, week()); save(); close(); },
+    doswap: d => { const a = S.active, it = a.items[a.cur]; if (!EX[d.x] || sess().sets.some(y => y.x === it.x)) return close(); const q = (sess().plan || []).find(i => i.x === it.x); it.x = d.x; it.reps = Plan.repsOf(d.x, P.style, S.profile, A, week()); if (q) { q.x = d.x; q.reps = [...it.reps]; } save(); close(); },
     pi: d => piSheet(+d.k, +d.j), ps: d => { const l = editDay(d.k); l[d.j].sets = clamp(l[d.j].sets + +d.d, 1, 8); planSave(); piSheet(+d.k, +d.j); }, pr: d => { editDay(d.k)[d.j].reps = d.v.split('-').map(Number); planSave(); piSheet(+d.k, +d.j); },
     pup: d => { const l = editDay(d.k), j = +d.j; [l[j - 1], l[j]] = [l[j], l[j - 1]]; planSave(); piSheet(+d.k, j - 1); }, pdel: d => { const l = editDay(d.k); if (l.length > 1) l.splice(+d.j, 1); planSave(); close(); },
     psw: d => { const l = editDay(d.k); if (l.some(i => i.x === d.x)) return toast('這一天已經有這個動作'); l[d.j] = { x: d.x, sets: l[d.j].sets, reps: Plan.repsOf(d.x, P.style, S.profile, A, week()) }; planSave(); close(); },
@@ -397,7 +461,7 @@
   };
   document.addEventListener('click', e => { if (e.target.id === 'sheet' && !sheetLock) return close(); const b = e.target.closest('[data-a]'); if (b && !b.disabled && act[b.dataset.a]) act[b.dataset.a](b.dataset, b); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOn && !sheetLock) close(); });
-  document.addEventListener('input', e => { const t = e.target, d = t.dataset; if (d.o) ob[d.o] = t.value; else if (d.t) { const [k, f] = d.t.split('.'); (tn.base[k] = tn.base[k] || {})[f] = t.value.trim().replace(',', '.'); } else if (d.n) inp[S.active.items[S.active.cur].x][d.n] = t.value.replace(',', '.'); else if (d.r) { const f = anim.find(f => f.rg === t); if (f) { f.on = false; draw(f, t.value / 100); const b = t.parentElement.querySelector('[data-a=fplay]'); if (b) b.innerHTML = ic('play'); } } });
+  document.addEventListener('input', e => { const t = e.target, d = t.dataset; if (d.o) ob[d.o] = t.value; else if (d.t) { const [k, f] = d.t.split('.'); (tn.base[k] = tn.base[k] || {})[f] = t.value.trim().replace(',', '.'); } else if (d.h) { const v = Math.round(+t.value); if (t.value.trim() && v >= (d.h === 'min' ? 1 : 0) && v <= 5000) { hk[d.h] = d.h === 'min' ? clamp(v, 1, 600) : v; if (d.h === 'min' && $('[data-h=kcal]')) { hk.kcal = hkCal(hk.min); $('[data-h=kcal]').value = hk.kcal; } } } else if (d.n) inp[S.active.items[S.active.cur].x][d.n] = t.value.replace(',', '.'); else if (d.r) { const f = anim.find(f => f.rg === t); if (f) { f.on = false; draw(f, t.value / 100); const b = t.parentElement.querySelector('[data-a=fplay]'); if (b) b.innerHTML = ic('play'); } } });
   document.addEventListener('change', e => { const d = e.target.dataset; if (d.s) { S.set[d.s] = e.target.checked ? 1 : 0; save(); render(1); } if (d.c === 'start' && /^\d{4}-\d\d-\d\d$/.test(e.target.value)) { S.start = e.target.value; refresh(); save(); render(1); } });
 
   // ---------- 畫面 ----------
@@ -416,5 +480,5 @@
   refresh(); wakeUp(); render(); requestAnimationFrame(loop); AIArt.load().then(n => { if (n && !sheetOn && !ob) render(1); });
   if ('serviceWorker' in navigator && !window.Capacitor && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) initSW();
   whatsNew();
-  window.__app = { ver: APP_VERSION, get S() { return S; }, get A() { return A; }, get P() { return P; }, act, render, setTab: t => { tab = t; render(); }, aim };
+  window.__app = { ver: APP_VERSION, get S() { return S; }, get A() { return A; }, get P() { return P; }, get L() { return L; }, get hkUrl() { return hk && hkUrl(); }, act, render, setTab: t => { tab = t; render(); }, aim };
 })();

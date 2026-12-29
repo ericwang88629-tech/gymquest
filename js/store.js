@@ -8,7 +8,7 @@
   const arr = v => Array.isArray(v) ? v : [], pick = (v, o, d) => o.includes(v) ? v : d;
   const obj = v => v && typeof v === 'object' ? v : {}, has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const item = i => ({ x: i.x, sets: int(i.sets, 1, 8, 2), reps: [int(arr(i.reps)[0], 1, 300, 8), int(arr(i.reps)[1], 1, 300, 12)] });
-  const fresh = () => ({ v: 1, profile: null, set: { sound: 1, vib: 1, hide: 0, auto: 0, migrated: 0 }, start: Game.dkey(), next: 0, sessions: [], cardio: [], weights: [], rests: [], active: null, gated: false, custom: null, base: {}, game: Game.freshGame() });
+  const fresh = () => ({ v: 1, profile: null, set: { sound: 1, vib: 1, hide: 0, auto: 0, migrated: 0, hk: 0 }, start: Game.dkey(), next: 0, sessions: [], cardio: [], weights: [], rests: [], active: null, gated: false, custom: null, base: {}, game: Game.freshGame() });
   function clean(o) {
     o = obj(o); const s = fresh(), p = o.profile;
     if (p && typeof p === 'object') {
@@ -18,8 +18,9 @@
     }
     for (const k in s.set) s.set[k] = obj(o.set)[k] ? 1 : k in obj(o.set) ? 0 : s.set[k];
     s.start = date(o.start) || s.start; s.next = int(o.next, 0, 1e6, 0);
-    s.sessions = arr(o.sessions).map(x => obj(x)).filter(x => date(x.date)).map(x => ({ id: int(x.id, 0, 1e15, 0), date: x.date, name: str(x.name, 20), mini: !!x.mini, done: !!x.done,
-      sets: arr(x.sets).map(obj).filter(y => Object.prototype.hasOwnProperty.call(EX, y.x)).map(y => ({ x: y.x, w: n(y.w, 0, 999), r: int(y.r, 0, 999, 0), rir: y.rir === undefined ? undefined : int(y.rir, 0, 4, 2), rw: y.rw ? 1 : 0 })) }));
+    s.sessions = arr(o.sessions).map(x => obj(x)).filter(x => date(x.date)).map(x => ({ id: int(x.id, 0, 1e15, 0), date: x.date, name: str(x.name, 20), mini: !!x.mini, done: !!x.done, hk: x.hk ? 1 : 0, feel: int(x.feel, -1, 1, 0), rd: pick(x.rd, ['good', 'ok', 'low'], 'ok'),
+      ...(Array.isArray(x.plan) ? { plan: x.plan.map(obj).filter(i => has(EX, i.x)).slice(0, 14).map(i => ({ ...item(i), rest: int(i.rest, 20, 400, 90), rir: int(i.rir, 0, 6, 2) })) } : {}),
+      sets: arr(x.sets).map(obj).filter(y => Object.prototype.hasOwnProperty.call(EX, y.x)).map(y => ({ x: y.x, w: n(y.w, 0, 999), r: int(y.r, 0, 999, 0), rir: y.rir === undefined ? undefined : int(y.rir, 0, 4, 2), rw: y.rw ? 1 : 0, ...(y.t ? { t: int(y.t, 0, 1e15, 0) } : {}) })) }));
     s.cardio = arr(o.cardio).map(obj).filter(x => date(x.date) && Object.prototype.hasOwnProperty.call(CARDIO, x.x)).map(x => ({ date: x.date, x: x.x, min: int(x.min, 0, 600, 0), rpe: int(x.rpe, 1, 3, 2) }));
     s.weights = arr(o.weights).map(obj).filter(x => date(x.date)).map(x => ({ date: x.date, kg: n(x.kg, 25, 300, 60), waist: x.waist ? n(x.waist, 40, 220) : '' }));
     s.rests = [...new Set(arr(o.rests).filter(date))];
