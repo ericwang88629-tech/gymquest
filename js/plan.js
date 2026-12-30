@@ -2,7 +2,7 @@
    流程：訓練天數決定分化 → 每天的動作模式挑出適合的動作 → 用每週各肌群目標組數與可用時間分配組數。
    組數以「主要肌群算 1、協同肌群算 0.5」計。標「設計」者為本 App 的取捨，不是文獻原文。 */
 (function () {
-  const MUS = { chest: '胸', back: '背', delt: '肩（前中）', rear: '後三角', bi: '二頭', tri: '三頭', quad: '大腿前側', ham: '腿後側', glute: '臀', calf: '小腿', core: '核心' };
+  const MUS = { chest: tr('胸'), back: tr('背'), delt: tr('肩（前中）'), rear: tr('後三角'), bi: tr('二頭'), tri: tr('三頭'), quad: tr('大腿前側'), ham: tr('腿後側'), glute: tr('臀'), calf: tr('小腿'), core: tr('核心') };
   const V = {
     legpress: { quad: 1, glute: .5 }, squat: { quad: 1, glute: .5, core: .3 }, rdl: { ham: 1, glute: 1, back: .3 }, legext: { quad: 1 }, legcurl: { ham: 1 }, hipthrust: { glute: 1, ham: .5 },
     chestpress: { chest: 1, tri: .5, delt: .5 }, incline: { chest: 1, delt: .5, tri: .5 }, pushup: { chest: 1, tri: .5, delt: .5, core: .3 }, pulldown: { back: 1, bi: .5 }, row: { back: 1, bi: .5, rear: .5 }, dbrow: { back: 1, bi: .5, rear: .5 },
@@ -12,8 +12,8 @@
     doorrow: { back: 1, bi: .5, rear: .5 }, invrow: { back: 1, bi: .5, rear: .5 }, ytw: { rear: 1, back: .5 }, superman: { back: 1, glute: .5 }, towelcurl: { bi: 1 },
     chairsquat: { quad: 1, glute: .5 }, airsquat: { quad: 1, glute: .5 }, lunge: { quad: 1, glute: .5 }, glutebridge: { glute: 1, ham: .5 }, slglute: { glute: 1, ham: .5 }, slidecurl: { ham: 1, glute: .5 }, slrdl: { ham: 1, glute: 1 }, sideplank: { core: 1 }, birddog: { core: 1 }, mtclimb: { core: 1 }
   };
-  const LVL = { easy: ['輕鬆', .7, 1, '組數較少，每組留較多餘力'], std: ['標準', 1, 0, '多數人適合'], hard: ['進階', 1.25, -1, '組數較多，更接近力竭'], max: ['高強度', 1.5, -1, '訓練量最高，恢復要跟得上'] };
-  const STY = { auto: ['依目標安排', ''], hyp: ['增肌', '中等次數，接近力竭'], str: ['最大肌力', '主項低次數、大重量、休息久'], end: ['肌耐力', '高次數、休息短'], fit: ['均衡', '每組 8–12 下'] };
+  const LVL = { easy: [tr('輕鬆'), .7, 1, tr('組數較少，每組留較多餘力')], std: [tr('標準'), 1, 0, tr('多數人適合')], hard: [tr('進階'), 1.25, -1, tr('組數較多，更接近力竭')], max: [tr('高強度'), 1.5, -1, tr('訓練量最高，恢復要跟得上')] };
+  const STY = { auto: [tr('依目標安排'), ''], hyp: [tr('增肌'), tr('中等次數，接近力竭')], str: [tr('最大肌力'), tr('主項低次數、大重量、休息久')], end: [tr('肌耐力'), tr('高次數、休息短')], fit: [tr('均衡'), tr('每組 8–12 下')] };
   const RATIO = { chest: 1, back: 1.1, delt: .8, rear: .4, bi: .6, tri: .6, quad: 1, ham: .75, glute: .75, calf: .5, core: .5 };
   // 動作模式：前面優先；有經驗者先自由重量，新手先器械
   const PAT = {
@@ -32,14 +32,14 @@
   const LAD = [['wallpush', 'pushup', 'flpush', 'decline'], ['chairsquat', 'airsquat', 'lunge', 'bss'], ['glutebridge', 'slglute'], ['doorrow', 'invrow'], ['plank', 'sideplank']];
   const rung = (x, k) => { const l = LAD.find(l => l.includes(x)); return l ? l[l.indexOf(x) + k] : undefined; };
   const isBody = p => p.place === 'home' && p.db === 0; // 舊資料沒有 db，代表家裡有啞鈴
-  const placeName = p => p.place !== 'home' ? '健身房' : isBody(p) ? '在家徒手' : '在家（啞鈴）';
+  const placeName = p => p.place !== 'home' ? tr('健身房') : isBody(p) ? tr('在家徒手') : tr('在家（啞鈴）');
   const passed = (x, L, ok) => { const n = rung(x, 1), a = L && L.ex[x], b = n && L && L.ex[n]; return n && ok(n) && a && a.top && !(b && b.low && b.date >= a.date) ? n : null; };
-  const DAY = {
+  /*i18n-off*/ const DAY = { // i18n-keys: 全身 A;全身 B;全身 C;上半身 A;下半身 A;上半身 B;下半身 B;推 A;拉 A;腿 A;推 B;拉 B;腿 B
     fa: ['全身 A', ['knee', 'hp', 'hpull', 'hiso', 'side', 'tri', 'core']], fb: ['全身 B', ['hinge', 'ip', 'vpull', 'qiso', 'bi', 'calf', 'core']], fc: ['全身 C', ['single', 'vp', 'hpull', 'glute', 'ciso', 'rear', 'core']],
     ua: ['上半身 A', ['hp', 'hpull', 'vp', 'vpull', 'tri', 'bi', 'side']], la: ['下半身 A', ['knee', 'hinge2', 'qiso', 'hiso', 'calf', 'core']], ub: ['上半身 B', ['ip', 'vpull', 'hpull', 'side', 'ciso', 'rear', 'bi', 'tri2']], lb: ['下半身 B', ['hinge', 'single', 'glute', 'hiso', 'calf', 'core']],
     ps: ['推 A', ['hp', 'vp', 'ip', 'side', 'tri']], pl: ['拉 A', ['vpull', 'hpull', 'rear', 'bi']], lg: ['腿 A', ['knee', 'hinge2', 'qiso', 'hiso', 'calf', 'core']], ps2: ['推 B', ['ip', 'vp', 'ciso', 'side', 'tri2']], pl2: ['拉 B', ['hpull', 'vpull', 'rear', 'bi']], lg2: ['腿 B', ['hinge', 'single', 'glute', 'hiso', 'calf', 'core']]
   };
-  const SPLIT = { 2: ['fa', 'fb'], 3: ['fa', 'fb', 'fc'], 4: ['ua', 'la', 'ub', 'lb'], 5: ['ua', 'la', 'ps', 'pl', 'lg2'], 6: ['ps', 'pl', 'lg', 'ps2', 'pl2', 'lg2'] };
+  /*i18n-on*/ const SPLIT = { 2: ['fa', 'fb'], 3: ['fa', 'fb', 'fc'], 4: ['ua', 'la', 'ub', 'lb'], 5: ['ua', 'la', 'ps', 'pl', 'lg2'], 6: ['ps', 'pl', 'lg', 'ps2', 'pl2', 'lg2'] };
   const BAD = { knee: ['squat', 'legext', 'legpress', 'bsquat', 'bss', 'chairsquat', 'airsquat', 'lunge'], back: ['rdl', 'dbrow', 'squat', 'plank', 'deadlift', 'bbrow', 'bsquat', 'ohp', 'cablecrunch', 'slrdl', 'superman', 'mtclimb', 'sideplank'], shoulder: ['shoulderpress', 'incline', 'pushup', 'lateral', 'bench', 'ohp', 'dip', 'pullup', 'skull', 'fly', 'facepull', 'wallpush', 'flpush', 'decline', 'pike', 'diamond', 'benchdip', 'ytw', 'mtclimb', 'sideplank'] };
   const HEAVY = ['pushup', 'squat', 'bss', 'pullup', 'dip', 'legraise', 'hipthrust', 'plank', 'flpush', 'decline', 'pike', 'diamond', 'benchdip', 'invrow', 'superman', 'ytw', 'airsquat', 'lunge', 'slglute', 'slidecurl', 'slrdl', 'sideplank', 'mtclimb'];
   const COMP = ['legpress', 'squat', 'rdl', 'hipthrust', 'chestpress', 'incline', 'pushup', 'pulldown', 'row', 'dbrow', 'shoulderpress', 'bsquat', 'deadlift', 'bench', 'ohp', 'bbrow', 'pullup', 'bss', 'dip', 'wallpush', 'flpush', 'decline', 'pike', 'invrow', 'doorrow', 'chairsquat', 'airsquat', 'lunge', 'slrdl'];
@@ -49,7 +49,7 @@
   function allowed(p, a) {
     const no = (p.limits || []).flatMap(l => BAD[l] || []), home = p.place === 'home', green = p.exp === 'new' || a.light || a.minor;
     const body = isBody(p);
-    return x => EX[x] && !no.includes(x) && (body ? !!EX[x].body : !home || EX[x].tool === 'home') && !(green && EX[x].adv) && !(a.cat.n === '重度肥胖' && HEAVY.includes(x)) && !(a.preg && ['superman', 'ytw'].includes(x));
+    return x => EX[x] && !no.includes(x) && (body ? !!EX[x].body : !home || EX[x].tool === 'home') && !(green && EX[x].adv) && !(a.severe && HEAVY.includes(x)) && !(a.preg && ['superman', 'ytw'].includes(x));
   }
   const alternatives = (x, p, a) => { const ok = allowed(p, a), top = Object.keys(V[x]).filter(m => V[x][m] >= 1); return Object.keys(EX).filter(y => y !== x && ok(y) && Object.keys(V[y]).some(m => V[y][m] >= 1 && top.includes(m))); };
   const styleOf = (p, a) => { let s = p.style && p.style !== 'auto' ? p.style : a.goal === 'fit' ? 'fit' : 'hyp'; if (s === 'str' && (p.exp === 'new' || a.light || a.minor)) s = 'fit'; if (s === 'str' && isBody(p)) s = 'hyp'; return s; };
@@ -104,9 +104,9 @@
 
   function build(p, a, week, custom, L) {
     const base = Health.program({ ...p, days: Math.min(4, +p.days || 3) }, a, week), lvl = levelOf(p, a), st = styleOf(p, a), notes = [];
-    let days = Math.max(2, Math.min(6, +p.days || 3)); if ((p.exp === 'new' || a.light || a.minor) && days > 4) { days = 4; notes.push('先排每週 4 天，等動作和恢復都穩定後再往上加。'); }
-    if (lvl !== (p.lvl || 'std')) notes.push(`難度已調整為「${LVL[lvl][0]}」，配合你目前的經驗或身體狀況。`);
-    if (p.style === 'str' && st !== 'str') notes.push(st === 'hyp' ? '徒手沒辦法一直加重，練不太到最大肌力，所以在家改排增肌的次數。去健身房時會恢復最大肌力課表。' : '最大肌力課表需要穩定的動作基礎，目前先安排均衡訓練。');
+    let days = Math.max(2, Math.min(6, +p.days || 3)); if ((p.exp === 'new' || a.light || a.minor) && days > 4) { days = 4; notes.push(tr('先排每週 4 天，等動作和恢復都穩定後再往上加。')); }
+    if (lvl !== (p.lvl || 'std')) notes.push(tr('難度已調整為「{0}」，配合你目前的經驗或身體狀況。', LVL[lvl][0]));
+    if (p.style === 'str' && st !== 'str') notes.push(st === 'hyp' ? tr('徒手沒辦法一直加重，練不太到最大肌力，所以在家改排增肌的次數。去健身房時會恢復最大肌力課表。') : tr('最大肌力課表需要穩定的動作基礎，目前先安排均衡訓練。'));
     const mins = [30, 45, 60, 75, 90].includes(+p.mins) ? +p.mins : 60, pace = L ? L.pace : 1, budget = mins / pace, focus = (p.focus || []).filter(m => MUS[m]).slice(0, 2), can = allowed(p, a), body = isBody(p), cap = body ? a.light || a.minor || p.exp === 'new' ? 2 : 3 : 9;
     const open = x => EX[x].d <= cap || (rung(x, -1) && passed(rung(x, -1), L, can)); // 上一級做滿就解鎖
     const ok = body ? x => can(x) && open(x) && !passed(x, L, can) && !(a.light && x === 'slrdl') : x => can(x) && !EX[x].bo, fit = body && !a.light ? x => EX[x].d >= 2 : () => true, PT = body ? PATB : PAT;
@@ -150,24 +150,24 @@
     }
     list.forEach(d => { d.min = Math.round(dayMin(d.items) * pace); });
     const vol = volume(list), short = Object.keys(MUS).filter(m => target[m] >= 4 && vol[m] < target[m] * .6);
-    if (short.length && !a.gated) notes.push(`${short.map(m => MUS[m]).join('、')}的組數低於目標。${body ? '徒手動作比較難練到這些部位，去健身房的那幾天可以補上。' : '拉長每次時間、增加天數，或減少避開的部位可以補上。'}`);
-    return { ...base, list, days, rir, lvl, style: st, mins, focus, vol, target, notes, deload: wk === 8, why: why(p, a, { lvl, st, days, rir, mins, focus }), phase: a.gated ? base.phase : L && L.skip ? '校準完成：已依你的紀錄提早進入累積期' : wk === 8 ? '恢復週：組數約減半，重量維持' : wk <= 2 ? (body ? '適應期：找到合適的動作難度' : '適應期：找到合適重量') : wk <= 5 ? '累積期：逐步增加組數' : '進步期：更接近力竭' };
+    if (short.length && !a.gated) notes.push(tr('{0}的組數低於目標。{1}', short.map(m => MUS[m]).join(tr('、')), body ? tr('徒手動作比較難練到這些部位，去健身房的那幾天可以補上。') : tr('拉長每次時間、增加天數，或減少避開的部位可以補上。')));
+    return { ...base, list, days, rir, lvl, style: st, mins, focus, vol, target, notes, deload: wk === 8, why: why(p, a, { lvl, st, days, rir, mins, focus }), phase: a.gated ? base.phase : L && L.skip ? tr('校準完成：已依你的紀錄提早進入累積期') : wk === 8 ? tr('恢復週：組數約減半，重量維持') : wk <= 2 ? (body ? tr('適應期：找到合適的動作難度') : tr('適應期：找到合適重量')) : wk <= 5 ? tr('累積期：逐步增加組數') : tr('進步期：更接近力竭') };
   }
   function why(p, a, o) {
     const r = [];
-    r.push(`每週 ${o.days} 天，${o.days <= 3 ? '採全身訓練，讓每個肌群一週練到 2–3 次' : o.days === 4 ? '分上下半身，每個肌群一週練 2 次' : o.days === 5 ? '採上下半身加推拉腿，每個肌群一週約 2 次' : '採推拉腿各兩輪，每個肌群一週 2 次'}。`);
-    r.push(`以「${LVL[o.lvl][0]}」難度安排各肌群每週組數，8 週內逐步增加，第 8 週減量。`);
-    if (a.gated) r.push('先以很輕的重量熟悉動作，每個動作 1 組。'); else if (isBody(p)) r.push(`在家徒手不靠加重進步：每個動作先把次數做滿，下次會自動換成更難的版本，做不到就退回來。${o.st === 'end' ? '每組 15–25 下。' : p.exp === 'new' || a.light ? '每組 10–20 下，保留餘力。' : '一般動作 10–20 下，較難的 6–12 下，做到接近力竭。'}`); else if (p.exp === 'new' || a.light) r.push('先用較輕的重量、較多次數練熟動作，每組保留餘力；動作穩定後再加重。'); else r.push({ str: '主項用 3–6 下的大重量，組間休息 2–3 分鐘；肌力進步和大重量關係較大，不需要做到力竭。', hyp: '複合動作 6–10 下、單關節 10–15 下，每組做到接近力竭；增肌主要看總組數和用力程度。', end: '每組 15–20 下、休息較短，提升肌耐力。', fit: '每組 8–12 下，兼顧肌力與肌肉量。' }[o.st]);
-    if (o.focus.length) r.push(`加強 ${o.focus.map(m => MUS[m]).join('、')}：目標組數多約三分之一。`);
-    if ((p.limits || []).length) r.push('已避開你標記不舒服部位的高負擔動作。');
-    if (a.heavy && a.goal === 'cut') r.push('減脂期間保留足夠的重訓量，用來維持肌肉。');
-    r.push(`每次控制在約 ${o.mins} 分鐘內，時間不夠時優先保留多關節動作。`);
+    r.push(tr('每週 {0} 天，{1}。', o.days, o.days <= 3 ? tr('採全身訓練，讓每個肌群一週練到 2–3 次') : o.days === 4 ? tr('分上下半身，每個肌群一週練 2 次') : o.days === 5 ? tr('採上下半身加推拉腿，每個肌群一週約 2 次') : tr('採推拉腿各兩輪，每個肌群一週 2 次')));
+    r.push(tr('以「{0}」難度安排各肌群每週組數，8 週內逐步增加，第 8 週減量。', LVL[o.lvl][0]));
+    if (a.gated) r.push(tr('先以很輕的重量熟悉動作，每個動作 1 組。')); else if (isBody(p)) r.push(tr('在家徒手不靠加重進步：每個動作先把次數做滿，下次會自動換成更難的版本，做不到就退回來。{0}', o.st === 'end' ? tr('每組 15–25 下。') : p.exp === 'new' || a.light ? tr('每組 10–20 下，保留餘力。') : tr('一般動作 10–20 下，較難的 6–12 下，做到接近力竭。'))); else if (p.exp === 'new' || a.light) r.push(tr('先用較輕的重量、較多次數練熟動作，每組保留餘力；動作穩定後再加重。')); else r.push({ str: tr('主項用 3–6 下的大重量，組間休息 2–3 分鐘；肌力進步和大重量關係較大，不需要做到力竭。'), hyp: tr('複合動作 6–10 下、單關節 10–15 下，每組做到接近力竭；增肌主要看總組數和用力程度。'), end: tr('每組 15–20 下、休息較短，提升肌耐力。'), fit: tr('每組 8–12 下，兼顧肌力與肌肉量。') }[o.st]);
+    if (o.focus.length) r.push(tr('加強 {0}：目標組數多約三分之一。', o.focus.map(m => MUS[m]).join(tr('、'))));
+    if ((p.limits || []).length) r.push(tr('已避開你標記不舒服部位的高負擔動作。'));
+    if (a.heavy && a.goal === 'cut') r.push(tr('減脂期間保留足夠的重訓量，用來維持肌肉。'));
+    r.push(tr('每次控制在約 {0} 分鐘內，時間不夠時優先保留多關節動作。', o.mins));
     return r;
   }
   const sig = p => `${p.days}|${isBody(p) ? 'body' : p.place}|${p.exp}`;
   // ---- 重量推算 ----
   const e1 = s => s.w * (1 + Math.min(20, s.r + Math.min(4, s.rir === undefined ? 2 : s.rir)) / 30);
-  const step = (x, w) => EX[x].bb || EX[x].machine ? (w >= 20 ? 2.5 : 1) : w >= 10 ? 2 : 1;
+  const step = (x, w) => Unit.us ? (w >= (EX[x].bb || EX[x].machine ? 20 : 10) ? 5 : 2.5) * Unit.LB : EX[x].bb || EX[x].machine ? (w >= 20 ? 2.5 : 1) : w >= 10 ? 2 : 1;
   function suggest(x, last, it, rir, o = {}) { // o.calib：剛開始練，允許較大調整；o.days：距離上次幾天
     const n = suggest0(x, last, it, rir, o); if (!n || !(o.days >= 21)) return n;
     const w = Math.max(...last.map(s => s.w)), v = Math.min(n.w, w) * .9; return { w: Math.max(step(x, v), Math.round(v / step(x, v)) * step(x, v)), brk: 1 }; // 停練 3 週以上先降一成
@@ -182,15 +182,15 @@
     if (ach < lo - 1) return { w: Math.max(st, Math.min(mx - st, rd(Math.max(mx * .9, want(lo + 1))))), down: 1 };
     return { w: mx, hold: 1 };
   }
-  const warmup = (x, w) => !EX[x].bb || w < 40 ? '' : `空槓 × 10、${[.5, .7, .85].map((k, i) => `${Math.max(20, Math.round(w * k / 2.5) * 2.5)} 公斤 × ${[6, 4, 2][i]}`).join('、')}`;
+  const warmup = (x, w) => !EX[x].bb || w < 40 ? '' : tr('空槓 × 10、{0}', [.5, .7, .85].map((k, i) => tr('{0} {kg} × {1}', Unit.us ? Math.max(45, Math.round(Unit.w(w * k) / 5) * 5) : Math.max(20, Math.round(w * k / 2.5) * 2.5), [6, 4, 2][i])).join(tr('、')));
   const SRC = [
-    ['Bartolomei 2024 依恢復感受調整組數的試驗（24 人，10 週）', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11343444/', '依恢復狀況調整組數，效果和固定課表相近、沒有比較好。所以 App 調整組數是為了配合你的負荷能力，不保證進步更快。', 0],
-    ['2024 成人身體活動能量消耗表', 'https://pacompendium.com/conditioning-exercise', '一般重訓（多個動作、8–15 下）約 3.5 METs，用來估計傳到 Apple 健康的熱量。', 0],
-    ['Pelland 2026 訓練量與頻率的劑量反應（67 項研究）', 'https://link.springer.com/10.1007/s40279-026-02432-5', '協同肌群以半組計算最能解釋結果；每週組數越多，增肌與肌力都越好但效益遞減，肌力遞減得更明顯。', 0],
-    ['Robinson 2024 接近力竭程度的統合迴歸', 'https://rke.abertay.ac.uk/en/publications/exploring-the-dose-response-relationship-between-estimated-resist/', '越接近力竭，增肌越多；肌力進步則不太受影響。作者提醒屬探索性分析。', 0],
-    ['Lopez 2021 重量與次數的網絡統合分析（28 項研究）', 'https://pubmed.ncbi.nlm.nih.gov/33433148/', '增肌在不同重量下效果相近；提升最大肌力以較大重量較好。', 0],
-    ['Singer 2024 組間休息統合分析（9 項研究）', 'https://www.frontiersin.org/articles/10.3389/fspor.2024.1429789/full', '休息超過 60 秒對增肌略有利，超過 90 秒沒有明顯額外好處。', 0],
-    ['Hickmott 2022 自動調節重量與訓練量', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8762534', '依「還能做幾下」調整重量，肌力進步和固定百分比課表相近。', 0],
-    ['Coleman 2024 中途停練一週的試驗', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10809978/', '完全停練一週沒有增肌好處，下肢肌力進步較少，所以第 8 週採減量而不是停練。', 0]];
+    [tr('Bartolomei 2024 依恢復感受調整組數的試驗（24 人，10 週）'), 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11343444/', tr('依恢復狀況調整組數，效果和固定課表相近、沒有比較好。所以 App 調整組數是為了配合你的負荷能力，不保證進步更快。'), 0],
+    [tr('2024 成人身體活動能量消耗表'), 'https://pacompendium.com/conditioning-exercise', tr('一般重訓（多個動作、8–15 下）約 3.5 METs，用來估計傳到 Apple 健康的熱量。'), 0],
+    [tr('Pelland 2026 訓練量與頻率的劑量反應（67 項研究）'), 'https://link.springer.com/10.1007/s40279-026-02432-5', tr('協同肌群以半組計算最能解釋結果；每週組數越多，增肌與肌力都越好但效益遞減，肌力遞減得更明顯。'), 0],
+    [tr('Robinson 2024 接近力竭程度的統合迴歸'), 'https://rke.abertay.ac.uk/en/publications/exploring-the-dose-response-relationship-between-estimated-resist/', tr('越接近力竭，增肌越多；肌力進步則不太受影響。作者提醒屬探索性分析。'), 0],
+    [tr('Lopez 2021 重量與次數的網絡統合分析（28 項研究）'), 'https://pubmed.ncbi.nlm.nih.gov/33433148/', tr('增肌在不同重量下效果相近；提升最大肌力以較大重量較好。'), 0],
+    [tr('Singer 2024 組間休息統合分析（9 項研究）'), 'https://www.frontiersin.org/articles/10.3389/fspor.2024.1429789/full', tr('休息超過 60 秒對增肌略有利，超過 90 秒沒有明顯額外好處。'), 0],
+    [tr('Hickmott 2022 自動調節重量與訓練量'), 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8762534', tr('依「還能做幾下」調整重量，肌力進步和固定百分比課表相近。'), 0],
+    [tr('Coleman 2024 中途停練一週的試驗'), 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10809978/', tr('完全停練一週沒有增肌好處，下肢肌力進步較少，所以第 8 週採減量而不是停練。'), 0]];
   window.Plan = { learn, calib, effort, restOf, MUS, V, LVL, STY, SRC, build, volume, alternatives, suggest, warmup, sig, comp, dayMin, allowed, repsOf, styleOf, e1, isBody, placeName, passed, rung, LAD };
 })();

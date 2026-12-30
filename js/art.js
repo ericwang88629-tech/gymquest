@@ -32,11 +32,11 @@
   // ---- 主角：外觀跟著 6 件裝備的階級變化 ----
   const look = g => { const on = Object.values(g.gear).filter(x => x.lv > 0); return on.length ? 1 + Math.max(...on.map(x => x.rar)) : 0; }; // 造型 0–5，給 AI 主角用
   function hero(g, plain) { // plain：一律用內建圖（連線時的隊友）
-    if (!plain) for (let k = look(g); k >= 0; k--) { const h = ai('hero-' + k, 'hero', '你的角色'); if (h) return h; } // 這個階級還沒畫，就先用前一階的
+    if (!plain) for (let k = look(g); k >= 0; k--) { const h = ai('hero-' + k, 'hero', tr('你的角色')); if (h) return h; } // 這個階級還沒畫，就先用前一階的
     const e = k => g.gear[k], on = k => e(k).lv > 0, r = k => RC[e(k).rar], D = '#1d2a33', sk = '#EDBE94', id = 'h' + Object.values(g.gear).map(x => x.rar + (x.lv > 0 ? 'a' : 'b')).join('');
     const top = Math.max(...Object.values(g.gear).map(x => x.rar)), F = k => `url(#${id}${k})`;
     const fist = (x, y) => on('glove') ? C(x, y, 9.500, F('glove'), D, 2) + P(`M${x - 6} ${y - 3} q6 -5 12 0`, 'none', sh(r('glove'), .6), 2) + (e('glove').rar > 1 ? C(x, y + 1, 2.6, '#FFE68A', D, 1) : '') : C(x, y, 7, sk, D, 2) + P(`M${x - 5} ${y - 4} h10`, 'none', '#F5F0E4', 3.4);
-    return `<svg viewBox="0 -4 100 136" class="hero" role="img" aria-label="你的角色"><defs>${Object.keys(g.gear).map(k => grad(id + k, r(k))).join('')}${grad(id + 's', sk)}${grad(id + 't', '#1A968C')}</defs>${top > 2 ? E(50, 66, 47, 60, RC[top], .2) : ''}${E(50, 126, 34, 5, '#000', .25)}
+    return `<svg viewBox="0 -4 100 136" class="hero" role="img" aria-label="${tr('你的角色')}"><defs>${Object.keys(g.gear).map(k => grad(id + k, r(k))).join('')}${grad(id + 's', sk)}${grad(id + 't', '#1A968C')}</defs>${top > 2 ? E(50, 66, 47, 60, RC[top], .2) : ''}${E(50, 126, 34, 5, '#000', .25)}
       ${on('cape') ? P('M35 48 Q10 80 12 116 Q22 110 30 119 Q40 112 50 120 Q60 112 70 119 Q78 110 88 116 Q90 80 65 48Z', F('cape'), D) + P('M32 62 Q24 88 25 110 M68 62 Q76 88 75 110', 'none', sh(r('cape'), -.4), 2) + (e('cape').rar > 1 ? P('M14 112 Q22 106 30 114 Q40 107 50 115 Q60 107 70 114 Q78 106 86 112', 'none', '#FFE68A', 2) : '') : ''}
       ${P('M36 84 L34 116 H46 L50 92 L54 116 H66 L64 84Z', '#33505F', D)}${P('M40 92 L39 112 M60 92 L61 112', 'none', '#557686', 2)}
       ${on('boots') ? P('M32 106 H47 V122 H26 Q26 114 32 113Z M53 106 H68 V113 Q74 114 74 122 H53Z', F('boots'), D) + P('M32 110 H47 M53 110 H68', 'none', sh(r('boots'), .6), 2) : P('M34 113 H46 V122 H27 Q28 115 34 115Z M54 113 H66 V115 Q72 115 73 122 H54Z', '#22303a', D) + P('M29 121 h16 M55 121 h16', 'none', '#fff', 2)}
