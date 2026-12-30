@@ -3,7 +3,7 @@
    或直接給角度（ua/fa 上臂前臂、th/sh 大腿小腿）。角度 0=右、90=下。 */
 (function () {
   const L = (x1, y1, x2, y2, w = 5) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${w}"/>`;
-  const plate = (x, y, r = 11) => `<circle cx="${x}" cy="${y}" r="${r}" class="eq-fill"/><circle cx="${x}" cy="${y}" r="3" class="eq-hole"/>`;
+  const plate = (x, y, r = 11) => `<circle cx="${x}" cy="${y}" r="${r}" class="eq-fill"/><circle cx="${x}" cy="${y}" r="${r * .7}" class="eq-ring"/><circle cx="${x}" cy="${y}" r="3" class="eq-hole"/>`;
   const db = (x, y) => `<g><rect x="${x - 11}" y="${y - 5}" width="7" height="10" rx="2" class="eq-fill"/><rect x="${x + 4}" y="${y - 5}" width="7" height="10" rx="2" class="eq-fill"/>${L(x - 5, y, x + 5, y, 3)}</g>`;
   const seat = (x, y, w = 40) => `<rect x="${x}" y="${y}" width="${w}" height="8" rx="4" class="eq-fill"/>${L(x + w / 2, y + 8, x + w / 2, 180)}`;
 

@@ -1,7 +1,7 @@
 /* 進階與自由重量動作。格式同 exercises.js；adv=1 需要有訓練經驗才會自動排入 */
 (function () {
   const L = (x1, y1, x2, y2, w = 5) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${w}"/>`;
-  const plate = (x, y, r = 14) => `<circle cx="${x}" cy="${y}" r="${r}" class="eq-fill"/><circle cx="${x}" cy="${y}" r="3" class="eq-hole"/>`;
+  const plate = (x, y, r = 14) => `<circle cx="${x}" cy="${y}" r="${r}" class="eq-fill"/><circle cx="${x}" cy="${y}" r="${r * .7}" class="eq-ring"/><circle cx="${x}" cy="${y}" r="3" class="eq-hole"/>`;
   const db = (x, y) => `<rect x="${x - 11}" y="${y - 5}" width="7" height="10" rx="2" class="eq-fill"/><rect x="${x + 4}" y="${y - 5}" width="7" height="10" rx="2" class="eq-fill"/>${L(x - 5, y, x + 5, y, 3)}`;
   const bench = `<rect x="44" y="145" width="100" height="8" rx="4" class="eq-fill"/>${L(60, 152, 60, 180)}${L(128, 152, 128, 180)}`;
   const lie = { hip: [128, 134], t: 180, foot: [172, 180], kb: -1 }, bar = `${L(96, 16, 170, 16, 5)}${L(170, 16, 170, 214, 5)}`;
