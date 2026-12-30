@@ -34,7 +34,7 @@ html[data-skin] .slot{border-left:1px solid var(--edge);box-shadow:inset 5px 0 0
 html[data-skin] .hint{border-radius:14px}html[data-skin] #sheet>div{border-radius:26px 26px 0 0;background:var(--cardi),var(--card)}html[data-skin] .shh{background:var(--card)}
 html[data-skin] .exn button{border:1px solid var(--edge2);border-radius:99px}html[data-skin] .exn .on{border-color:var(--acc);color:var(--acc)}
 html[data-skin] .stp{border:1px solid var(--edge2);border-radius:14px}html[data-skin] input:not([type=range]):not([type=checkbox]),html[data-skin] select,html[data-skin] textarea{border-width:1px;border-color:var(--edge2);border-radius:14px}
-html[data-skin] .sec{margin-top:28px}
+html[data-skin] .sec{margin-top:28px}html[data-skin] .wsb .btn{background:transparent;border-color:currentColor;box-shadow:none}
 
 /* 暗夜鋼鐵 */
 [data-skin=steel]{color-scheme:dark;--bg:#0B0E13;--bgi:radial-gradient(120% 60% at 50% -10%,#253044 0,rgba(11,14,19,0) 70%);--card:#161B24;--cardi:linear-gradient(170deg,rgba(255,255,255,.055),rgba(255,255,255,0) 45%);--topi:linear-gradient(115deg,rgba(232,176,75,.2),rgba(232,176,75,0) 55%);--halo:rgba(232,176,75,.34);--ink:#F2EEE4;--sub:#A3ACBA;--line:#2C3442;--soft:#1F2632;--well:#0F131A;--edge:#2A3241;--edge2:#3A4456;

@@ -1,5 +1,5 @@
 // 離線快取。每次發布都要改 V，並和 js/version.js 的版本一致。
-const V = 'gymquest-1.6.0';
+const V = 'gymquest-1.7.0';
 const FILES = ["./", "index.html", "css/style.css", "css/skins.css", "js/skin.js", "js/version.js", "js/exercises.js", "js/exercises2.js", "js/exercises3.js", "js/figure.js", "js/health.js", "js/plan.js", "js/game.js", "js/ai.js", "js/art.js", "js/yokai.js", "js/online.js", "js/store.js", "js/app.js", "js/vendor/peerjs.min.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 // cache: 'reload' 略過瀏覽器快取，避免剛發布時存到舊檔
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));

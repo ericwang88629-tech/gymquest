@@ -30,7 +30,9 @@
   function scene(i) { const [a, b, f] = BG[i]; return ai('jp-' + i, 'scene', '') || `<svg viewBox="0 0 360 210" preserveAspectRatio="xMidYMax slice" class="scene" aria-hidden="true"><defs><linearGradient id="sky${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="360" height="220" fill="url(#sky${i})"/>${f()}</svg>`; }
 
   // ---- 主角：外觀跟著 6 件裝備的階級變化 ----
-  function hero(g) {
+  const look = g => { const on = Object.values(g.gear).filter(x => x.lv > 0); return on.length ? 1 + Math.max(...on.map(x => x.rar)) : 0; }; // 造型 0–5，給 AI 主角用
+  function hero(g, plain) { // plain：一律用內建圖（連線時的隊友）
+    if (!plain) for (let k = look(g); k >= 0; k--) { const h = ai('hero-' + k, 'hero', '你的角色'); if (h) return h; } // 這個階級還沒畫，就先用前一階的
     const e = k => g.gear[k], on = k => e(k).lv > 0, r = k => RC[e(k).rar], D = '#1d2a33', sk = '#EDBE94', id = 'h' + Object.values(g.gear).map(x => x.rar + (x.lv > 0 ? 'a' : 'b')).join('');
     const top = Math.max(...Object.values(g.gear).map(x => x.rar)), F = k => `url(#${id}${k})`;
     const fist = (x, y) => on('glove') ? C(x, y, 9.500, F('glove'), D, 2) + P(`M${x - 6} ${y - 3} q6 -5 12 0`, 'none', sh(r('glove'), .6), 2) + (e('glove').rar > 1 ? C(x, y + 1, 2.6, '#FFE68A', D, 1) : '') : C(x, y, 7, sk, D, 2) + P(`M${x - 5} ${y - 4} h10`, 'none', '#F5F0E4', 3.4);
@@ -64,5 +66,5 @@
     xp: 'M5 15 L12 8 L19 15 M5 20 L12 13 L19 20', check: 'M5 12 L10 17 L19 7', moon: 'M19 14 A8 8 0 1 1 10 5 A7 7 0 0 0 19 14Z', run: 'M14 4 a1.6 1.6 0 1 0 .01 0 M7 10 L12 8 L15 12 L19 12 M12 8 L10 14 L14 17 L13 21 M10 14 L8 18 L4 18', lock: 'M6 11 H18 V20 H6Z M8.5 11 V8 a3.5 3.5 0 0 1 7 0 V11', play: 'M7 4 L20 12 L7 20Z', pause: 'M8 5 V19 M16 5 V19'
   };
   const ic = (k, c = '') => `<svg viewBox="0 0 24 24" class="ic ${c}" aria-hidden="true"><path d="${I[k]}"/></svg>`;
-  window.Art = { RC, mon, hero, pet, scene, ic, _: { P, C, E, RR, G, sh, eyes, fang, hill, M, BG } };
+  window.Art = { RC, mon, look, hero, pet, scene, ic, _: { P, C, E, RR, G, sh, eyes, fang, hill, M, BG } };
 })();

@@ -347,7 +347,7 @@
   const raid = { free: 0, round: 0, paid: 0, busy: '', err: '', code: '', loot: null, said: 0 };
   const raidPhase = () => { const r = Online.room; return r && r.view ? r.view.phase : ''; };
   const meCard = () => ({ name: S.profile.name || '勇者', lv: S.game.lv, streak: S.game.streak, hit: G.raidPower(S), gear: Object.fromEntries(Object.entries(S.game.gear).map(([k, e]) => [k, e.lv ? e.rar : -1])) });
-  const heroOf = p => Art.hero({ gear: Object.fromEntries(Object.entries(p.gear).map(([k, v]) => [k, { lv: v < 0 ? 0 : 1, rar: Math.max(0, v) }])) });
+  const heroOf = p => Art.hero({ gear: Object.fromEntries(Object.entries(p.gear).map(([k, v]) => [k, { lv: v < 0 ? 0 : 1, rar: Math.max(0, v) }])) }, 1);
   const raidBoss = () => ((Math.floor(G.diff('2026-12-28', S.game.wk || today()) / 7) % (G.STG / 4) + G.STG / 4) % (G.STG / 4)) * 4 + 3;
   const plist = (v, me) => { const sum = Math.max(1, v.players.reduce((a, p) => a + p.dmg, 0)); return v.players.map(p => `<div class="pl">${heroOf(p)}<div class="g1"><b>${esc(p.name)}${p.id === me ? '（你）' : ''}</b> <span class="sub">等級 ${p.lv}・連續 ${p.streak} 週</span>${v.phase === 'lobby' ? '' : `<div class="bar mt6"><i style="width:${p.dmg / sum * 100}%"></i></div>`}</div>${v.phase === 'lobby' ? '' : `<b class="num">${p.dmg}</b>`}</div>`).join(''); };
   function vRaid() {
@@ -400,13 +400,14 @@
   let st = AIArt.getStyle();
   const putSt = o => { st = { ...st, ...o }; AIArt.setStyle(st); };
   const USD = n => (n * AIArt.PRICE).toFixed(2), tried = () => !!st.brief && st.tried === st.brief && !!AIArt.url('sample');
-  function wsSlots() { const i = S.game.stage, r = Math.floor(i / 4); return ws.scope === 'one' ? ['yo-' + i] : ws.scope === 'reg' ? ['jp-' + r, ...[0, 1, 2, 3].map(k => 'yo-' + (r * 4 + k))] : ws.scope === 'pet' ? ['mouse', 'cat', 'snake', 'panda'].map(k => 'pet-' + k) : AIArt.LIST; }
-  const wsNew = () => wsSlots().filter(k => k !== st.slot); // 試畫過的那張直接沿用，不重複收費
-  function picOf(slot) { const [k, i] = slot.split('-'); return k === 'yo' ? Art.mon({ i: +i, n: G.MON[i][0], color: G.MON[i][3] }) : k === 'jp' ? Art.scene(+i) : Art.pet(i); }
-  const nameOf = slot => { const [k, i] = slot.split('-'); return k === 'yo' ? G.MON[i][0] : k === 'jp' ? `${G.REG[i]}場景` : G.PETS[i].n; };
+  const HERO = [0, 1, 2, 3, 4, 5].map(k => 'hero-' + k), SCOPE = [['one', '目前這隻妖怪'], ['reg', '目前區域'], ['bg', '全部場景'], ['me', '主角目前造型'], ['hero', '主角全部造型'], ['pet', '全部夥伴'], ['all', '全部']];
+  function wsSlots() { const i = S.game.stage, r = Math.floor(i / 4), reg = ['jp-' + r, ...[0, 1, 2, 3].map(k => 'yo-' + (r * 4 + k))]; return { one: ['yo-' + i], reg, bg: AIArt.LIST.filter(k => k.startsWith('jp')), me: ['hero-' + Art.look(S.game)], hero: HERO, pet: AIArt.LIST.filter(k => k.startsWith('pet')), all: [...new Set([...reg, 'hero-' + Art.look(S.game), ...AIArt.LIST])] }[ws.scope]; }
+  const wsTodo = () => wsSlots().filter(k => !AIArt.done(k, st)), wsPay = l => l.filter(k => k !== st.slot); // 試畫過的那張直接沿用，不重複收費
+  function picOf(slot) { const [k, i] = slot.split('-'); return k === 'yo' ? Art.mon({ i: +i, n: G.MON[i][0], color: G.MON[i][3] }) : k === 'jp' ? Art.scene(+i) : k === 'hero' ? Art.hero({ gear: Object.fromEntries(Object.keys(S.game.gear).map(g => [g, { lv: +i ? 1 : 0, rar: Math.max(0, i - 1) }])) }) : Art.pet(i); }
+  const nameOf = slot => { const [k, i] = slot.split('-'); return k === 'yo' ? G.MON[i][0] : k === 'jp' ? `${G.REG[i]}場景` : k === 'hero' ? (+i ? `主角 ${G.RAR[i - 1]}裝` : '主角 便服') : G.PETS[i].n; };
   const cmp = (slot, key, t) => `<div class="cmp"><div>${picOf(slot)}現在</div><div><img src="${AIArt.url(key)}" alt="">${t}</div></div>`;
   function aiSheet() {
-    const key = AIArt.getKey(), dis = ws.busy ? 'disabled' : '', off = ws.busy || !key ? 'disabled' : '', dr = AIArt.drafts(), n = wsNew().length, el = $('#sheet').firstElementChild, y = $('#wsm') ? el.scrollTop : 0;
+    const key = AIArt.getKey(), dis = ws.busy ? 'disabled' : '', off = ws.busy || !key ? 'disabled' : '', dr = AIArt.drafts(), all = wsSlots(), todo = wsTodo(), n = wsPay(todo).length, had = all.length - todo.length, full = wsPay(all).length, el = $('#sheet').firstElementChild, y = $('#wsm') ? el.scrollTop : 0;
     if (ws.pick && !dr.includes(ws.pick)) ws.pick = '';
     const slot0 = 'yo-' + S.game.stage;
     sheet('AI 畫風工坊', `<p>先跟 AI 說你想要的畫風，試畫滿意了再畫其他張。<b>按「套用」之前，遊戲裡的圖都不會變。</b></p>
@@ -419,32 +420,48 @@
       ${st.brief ? `<h2 class="sec">2. 試畫一張</h2><div class="hint"><b>${esc(st.name || '目前的畫風')}</b><div class="chips mt6" style="gap:6px">${st.points.map(p => `<span class="tag" style="background:var(--card)">${esc(p)}</span>`).join('')}</div></div>
         ${AIArt.url('sample') && st.slot && st.tried ? cmp(st.slot, 'sample', '試畫') + `<p class="sub mt6">${tried() ? '還差一點的話，回到上面告訴 AI 哪裡要改，它看得到這張圖。' : '畫風改過了，這是上一版的試畫。'}</p>` : ''}
         <button class="btn ${tried() ? '' : 'r'} w mt" data-a="wstry" ${off}>${tried() ? '同樣畫風再試一張' : `試畫「${nameOf(slot0)}」`}（約 ${USD(1)} 美元）</button>` : ''}
-      ${tried() ? `<h2 class="sec">3. 滿意了，畫其他張</h2><div class="chips mt6">${[['one', '目前這隻怪物'], ['reg', '目前區域'], ['pet', '全部夥伴'], ['all', '全部']].map(x => `<button class="chip" data-a="wsv" data-v="${x[0]}" aria-pressed="${ws.scope === x[0]}" ${dis}>${x[1]}</button>`).join('')}</div>
-        <p class="mt">${n ? `要畫 ${n} 張，約 ${USD(n)} 美元，由 Google 向你收費。` : '就是試畫的那一張，不用再付費。'}<span class="sub">${n ? '實際以 Google 帳單為準。' : ''}${wsSlots().includes(st.slot) && n ? '試畫的那張會直接沿用。' : ''}</span></p><button class="btn r w mt" data-a="wsgo" ${off}>${n ? `開始畫 ${n} 張` : '放進新圖'}</button>` : ''}
+      ${tried() ? `<h2 class="sec">3. 滿意了，畫其他張</h2><div class="chips mt6">${SCOPE.map(x => `<button class="chip" data-a="wsv" data-v="${x[0]}" aria-pressed="${ws.scope === x[0]}" ${dis}>${x[1]}</button>`).join('')}</div>
+        ${['me', 'hero', 'all'].includes(ws.scope) ? `<label class="f">主角的樣子（可不填）<input maxlength="120" data-w="who" value="${esc(st.who)}" placeholder="例如：短髮、戴眼鏡、武士風" ${dis}></label><p class="sub mt6">主角有 6 種造型，跟著你最高的裝備階級換。還沒畫的階級，會先用前一階的圖。</p>` : ''}
+        <p class="mt">${had ? `<b>共 ${all.length} 張，已畫好 ${had} 張，還剩 ${todo.length} 張。</b>` : `共 ${all.length} 張。`}${n ? `${had ? '繼續畫' : ''}約 ${USD(n)} 美元，由 Google 向你收費。` : ''}<span class="sub">${n ? '實際以 Google 帳單為準。' : ''}${todo.includes(st.slot) ? '試畫的那張會直接沿用。' : ''}</span></p>
+        ${todo.length ? `<button class="btn r w mt" data-a="wsgo" ${off}>${!n ? '放進新圖' : had ? `繼續畫剩下的 ${n} 張` : `開始畫 ${n} 張`}</button><p class="sub mt6">畫的時候請讓 App 留在螢幕上。遇到限速或斷線會自動等待再繼續，停掉也能接著畫，畫好的不會重複收費。</p>` : '<p class="b teal mt6">這個範圍都畫好了。</p>'}
+        ${had && full ? `<button class="lnk" data-a="wsredo" ${off}>${ws.sure === 'redo' ? `${full} 張會重新收費，再按一次確定` : `整個範圍重新畫（${full} 張，約 ${USD(full)} 美元）`}</button>` : ''}` : ''}
       ${dr.length ? `<h2 class="sec">新圖，還沒套用（${dr.length} 張）</h2><p class="sub">點一張可以比較、修改或丟掉。</p><div class="drf">${dr.map(k => `<button data-a="wspk" data-k="${k}" aria-pressed="${ws.pick === k}"><img src="${AIArt.url('new:' + k)}" alt="">${nameOf(k)}</button>`).join('')}</div>
         ${ws.pick ? `<div class="card">${cmp(ws.pick, 'new:' + ws.pick, '新圖')}<textarea class="mt" rows="2" maxlength="300" data-w="fix" aria-label="這張想改什麼" placeholder="這張想改什麼？例如：眼睛小一點">${esc(ws.fix)}</textarea><button class="btn w mt6" data-a="wsfix" ${off}>照這樣改這張（約 ${USD(1)} 美元）</button><div class="row mt6"><button class="btn w s" data-a="wsone" ${dis}>只套用這張</button><button class="btn w s" data-a="wsdel" ${dis}>不要這張</button></div></div>` : ''}
         <button class="btn r w mt" data-a="wsok" ${dis}>全部套用到遊戲</button><button class="lnk" data-a="wsno" ${dis}>${ws.sure === 'no' ? `確定丟掉 ${dr.length} 張？再按一次` : '全部不要'}</button>` : ''}
       ${AIArt.count() ? `<div><button class="lnk" data-a="wsr" ${dis}>${ws.sure === 'r' ? 'AI 圖會刪除，再按一次確定' : '全部換回內建畫風'}</button></div>` : ''}
       ${AIArt.old() ? `<div class="hint">怪物已換成日本妖怪，之前的 ${AIArt.old()} 張 AI 圖畫的是舊怪物，不會再顯示。<br><button class="lnk" data-a="wsold" ${dis}>${ws.sure === 'old' ? '會永久刪除，再按一次確定' : '刪除舊圖，釋放空間'}</button></div>` : ''}
-      <p class="sub mt">會送給 Google 的是你在這裡打的字、角色描述和試畫圖，不含身體資料和訓練紀錄。金鑰、對話和圖片只存在這支手機，不會放進備份。</p><p class="sub mt6">動作圖解不交給 AI 畫，避免姿勢畫錯誤導訓練。主角會跟著裝備變化，也維持內建畫風。</p>
+      <p class="sub mt">會送給 Google 的是你在這裡打的字、角色描述和試畫圖，不含身體資料和訓練紀錄。金鑰、對話和圖片只存在這支手機，不會放進備份。</p><p class="sub mt6">動作圖解不交給 AI 畫，避免姿勢畫錯誤導訓練。連線共鬥時，隊友看到的你還是內建造型。</p>
       <div class="wsb" id="wsm" role="status" ${ws.msg ? '' : 'hidden style="display:none"'}><span>${esc(ws.msg)}</span>${ws.busy ? '<button class="btn s" data-a="wsx">停止</button>' : ''}</div>`);
     el.scrollTop = y; const lg = $('.log'); if (lg && ws.jump) { ws.jump = 0; lg.lastElementChild.scrollIntoView({ block: 'center' }); }
   }
   const aiShow = () => { if ($('#wsm')) aiSheet(); else { if (ws.msg) toast(ws.msg); if (!sheetOn && !ob) render(1); } };
   async function wsJob(msg, f) { // 同時間只做一件事
-    if (ws.busy) return; const ctl = new AbortController(); ws.busy = true; ws.stop = ctl; ws.sure = ''; ws.msg = msg; aiShow();
-    try { ws.msg = await f(ctl.signal) || ''; } catch (e) { ws.msg = e.message; } ws.busy = false; ws.stop = null; aiShow();
+    if (ws.busy) return; const ctl = new AbortController(); ws.busy = true; ws.stop = ctl; ws.sure = ''; ws.msg = msg; wake(true); aiShow();
+    try { ws.msg = await f(ctl.signal) || ''; } catch (e) { ws.msg = e.message; } ws.busy = false; ws.stop = null; if (tab !== 'train') wake(false); aiShow();
   }
+  const wsNote = t => { ws.msg = t; const e = $('#wsm span'); if (e) e.textContent = t; };
+  const patient = (signal, msg, f) => AIArt.steady(f, signal, t => wsNote(t || msg)); // 等待時顯示倒數，恢復後換回原本的訊息
   function wsSay(t) {
     t = t.trim(); if (!t) return toast('先打幾個字，說說你要的畫風'); if (!AIArt.getKey()) return toast('請先貼上金鑰'); if (ws.busy) return;
     const old = st; ws.txt = ''; ws.jump = 1; putSt({ msgs: [...st.msgs, { me: 1, t: t.slice(0, 400) }], ask: [] });
-    wsJob('AI 正在想…', async sig => { try { const r = await AIArt.talk(st, sig); putSt({ name: r.name || st.name, brief: r.brief, points: r.points, ask: r.ask, msgs: [...st.msgs, { me: 0, t: r.reply }] }); ws.jump = 1; } catch (e) { putSt({ msgs: old.msgs, ask: old.ask }); ws.txt = t; throw e; } });
+    wsJob('AI 正在想…', async sig => { try { const r = await patient(sig, 'AI 正在想…', () => AIArt.talk(st, sig)); putSt({ name: r.name || st.name, brief: r.brief, points: r.points, ask: r.ask, msgs: [...st.msgs, { me: 0, t: r.reply }] }); ws.jump = 1; } catch (e) { putSt({ msgs: old.msgs, ask: old.ask }); ws.txt = t; throw e; } });
   }
-  const wsTry = () => { const slot = 'yo-' + S.game.stage, brief = st.brief; wsJob('正在試畫…', async signal => { const b = await AIArt.draw(slot, brief, { signal }); await AIArt.put('sample', b); putSt({ tried: brief, slot }); return '試畫好了，看看喜不喜歡'; }); };
-  const wsRun = () => { const all = wsSlots(), list = wsNew(), brief = st.brief, ref = AIArt.blob('sample'), keep = all.includes(st.slot) ? st.slot : '';
-    wsJob(list.length ? `正在畫第 1 張，共 ${list.length} 張` : '', async signal => { if (keep) await AIArt.put('new:' + keep, ref); let ok = 0, bad = 0, why = '';
-      for (const s of list) { ws.msg = `正在畫第 ${ok + bad + 1} 張，共 ${list.length} 張`; if (ok + bad && $('#wsm')) aiSheet(); try { await AIArt.put('new:' + s, await AIArt.draw(s, brief, { ref, signal })); ok++; } catch (e) { why = e.message; if (e.stop) break; bad++; } if (signal.aborted) break; }
-      return list.length ? `畫好 ${ok} 張${ok < list.length ? `，${list.length - ok} 張沒完成` : ''}${why ? '。' + why : ok ? '，按「套用」才會換上' : ''}` : '已放進新圖，按「套用」才會換上'; }); };
+  const wsTry = () => { const slot = 'yo-' + S.game.stage, brief = st.brief; wsJob('正在試畫…', async signal => { const b = await patient(signal, '正在試畫…', () => AIArt.draw(slot, brief, { signal })); await AIArt.put('sample', b); putSt({ tried: brief, slot }); return '試畫好了，看看喜不喜歡'; }); };
+  const heroRef = not => { for (const k of HERO) if (k !== not && AIArt.done(k, st)) return AIArt.blob('new:' + k) || AIArt.blob(k); };
+  function wsRun(redo) { // 只畫這個範圍裡還沒畫的；每畫好一張就存起來，所以隨時停掉都能接著畫
+    if (ws.busy) return; if (redo) AIArt.undo(wsSlots()); const todo = wsTodo(), list = wsPay(todo), { brief, who } = st, ref = AIArt.blob('sample'); if (!todo.length) return aiSheet();
+    wsJob(list.length ? '準備開始…' : '', async signal => {
+      if (todo.includes(st.slot)) await AIArt.put('new:' + st.slot, ref, AIArt.styleId(st.slot, st)); let ok = 0, row = 0, why = ''; const bad = [];
+      for (const s of list) {
+        const msg = `正在畫「${nameOf(s)}」，第 ${ok + bad.length + 1} 張，共 ${list.length} 張`; ws.msg = msg; if ($('#wsm')) aiSheet();
+        try { const hero = s.startsWith('hero') ? heroRef(s) : null; await AIArt.put('new:' + s, await patient(signal, msg, () => AIArt.draw(s, brief, { ref, who, hero, signal })), AIArt.styleId(s, st)); ok++; row = 0; }
+        catch (e) { why = e.message; if (e.stop) break; bad.push(nameOf(s)); if (++row > 2) break; } // 連續 3 張都失敗就先停，避免白花錢
+        if (signal.aborted) break;
+      }
+      const left = list.length - ok; if (!list.length) return '已放進新圖，按「套用」才會換上';
+      return left ? `畫好 ${ok} 張，還剩 ${left} 張。${bad.length ? `沒畫成：${bad.slice(0, 4).join('、')}。` : ''}${why}。按「繼續畫」會從這裡接著畫` : `畫好 ${ok} 張，按「套用」才會換上`;
+    });
+  }
   const wsApply = ks => wsJob('', async () => { await AIArt.apply(ks); return `已套用 ${ks.length} 張`; });
   // ---------- 事件 ----------
   const act = {
@@ -496,19 +513,19 @@
     upnow: () => { raid.upd = 1; if (swr && swr.waiting) swr.waiting.postMessage('skip'); else location.reload(); }, chk: async () => { if (!swr) return toast('這個開啟方式不支援自動更新'); toast('正在檢查…'); try { await swr.update(); setTimeout(() => { if (!swr.waiting && !swr.installing) toast('已經是最新版'); }, 1500); } catch (e) { toast('檢查失敗，請確認網路'); } },
     yo: d => { const i = +d.i, q = G.MON[i], g = S.game; if (!q || (g.round < 2 && i > g.stage)) return; sheet(q[0], `<div class="arena yo">${Art.scene(Math.floor(i / 4))}<div class="stg" style="justify-content:center">${Art.mon({ i, n: q[0], color: q[3] })}</div></div><div class="chips mt" style="gap:6px"><span class="tag">${G.REG[Math.floor(i / 4)]}</span>${i % 4 === 3 ? '<span class="tag r">首領</span>' : ''}<span class="tag">弱點：${GROUPS[q[1]]}</span></div><p class="mt">${q[2]}</p><button class="btn w mt" data-a="close">關閉</button>`); },
     skin: skinSheet, skinv: d => { Skin.set(d.v); skinSheet(); },
-    ai: () => { if (!ws.busy) ws.msg = ''; ws.sure = ''; aiSheet(); $('#sheet').firstElementChild.scrollTop = 0; }, wsv: d => { ws.scope = d.v; ws.msg = ''; aiSheet(); }, wsks: () => { const k = $('#wsk').value.trim(); if (!/^[\w.\-]{20,200}$/.test(k)) return toast('金鑰格式不對，請重新複製'); AIArt.setKey(k); aiSheet(); }, wskd: () => { AIArt.setKey(''); aiSheet(); },
+    ai: () => { if (!ws.busy) ws.msg = ''; ws.sure = ''; aiSheet(); $('#sheet').firstElementChild.scrollTop = 0; }, wsv: d => { ws.scope = d.v; ws.msg = ''; ws.sure = ''; aiSheet(); }, wsks: () => { const k = $('#wsk').value.trim(); if (!/^[\w.\-]{20,200}$/.test(k)) return toast('金鑰格式不對，請重新複製'); AIArt.setKey(k); aiSheet(); }, wskd: () => { AIArt.setKey(''); aiSheet(); },
     wsp: d => { const v = AIArt.STYLES[d.k]; ws.jump = 1; putSt({ name: v[0], brief: v[1], points: v[2], ask: ['顏色再鮮豔一點', '線條再細一點', '不要太可愛'], msgs: [{ me: 1, t: `從「${v[0]}」開始` }, { me: 0, t: '好，先用這個當底。想改線條、顏色、光影或氣氛，直接告訴我；也可以先試畫一張看看。' }] }); aiSheet(); },
     wsay: () => wsSay(ws.txt), wsq: d => wsSay(st.ask[+d.i] || ''), wsn: () => { st = AIArt.blank(); AIArt.setStyle(null); AIArt.del(['sample']); ws.msg = ''; aiSheet(); },
-    wstry: wsTry, wsgo: wsRun, wsx: () => ws.stop && ws.stop.abort(), wspk: d => { ws.pick = ws.pick === d.k ? '' : d.k; ws.fix = ''; ws.msg = ws.busy ? ws.msg : ''; aiSheet(); },
-    wsfix: () => { const k = ws.pick, edit = ws.fix.trim(); if (!edit) return toast('先說說這張想改什麼'); wsJob('正在修改這張…', async signal => { await AIArt.put('new:' + k, await AIArt.draw(k, st.brief || 'same as the attached image', { img: AIArt.blob('new:' + k), edit, signal })); ws.fix = ''; return '改好了'; }); },
+    wstry: wsTry, wsgo: () => wsRun(), wsredo: () => { if (ws.sure !== 'redo') { ws.sure = 'redo'; return aiSheet(); } wsRun(1); }, wsx: () => ws.stop && ws.stop.abort(), wspk: d => { ws.pick = ws.pick === d.k ? '' : d.k; ws.fix = ''; ws.msg = ws.busy ? ws.msg : ''; aiSheet(); },
+    wsfix: () => { const k = ws.pick, edit = ws.fix.trim(); if (!edit) return toast('先說說這張想改什麼'); wsJob('正在修改這張…', async signal => { await AIArt.put('new:' + k, await patient(signal, '正在修改這張…', () => AIArt.draw(k, st.brief || 'same as the attached image', { img: AIArt.blob('new:' + k), edit, signal }))); ws.fix = ''; return '改好了'; }); },
     wsone: () => wsApply([ws.pick]), wsok: () => wsApply(AIArt.drafts()), wsdel: async () => { await AIArt.del(['new:' + ws.pick]); ws.pick = ''; aiSheet(); },
     wsold: async () => { if (ws.sure !== 'old') { ws.sure = 'old'; return aiSheet(); } ws.sure = ''; await AIArt.dropOld(); ws.msg = '舊圖已刪除'; aiSheet(); },
     wsno: async () => { if (ws.sure !== 'no') { ws.sure = 'no'; return aiSheet(); } ws.sure = ''; await AIArt.del(AIArt.drafts().map(k => 'new:' + k)); ws.msg = ''; aiSheet(); }, wsr: async () => { if (ws.sure !== 'r') { ws.sure = 'r'; return aiSheet(); } ws.sure = ''; await AIArt.clear(); ws.msg = '已換回內建畫風'; aiSheet(); },    wipe: () => confirmSheet('清除所有資料？', '訓練紀錄、角色和裝備都會刪除，無法復原。建議先匯出備份。', 'dowipe', '全部清除'), dowipe: () => { if (ws.stop) ws.stop.abort(); AIArt.setKey(''); AIArt.setStyle(null); st = AIArt.blank(); AIArt.clear(true); Store.wipe(); S = Store.fresh(); ob = OB0(); A = P = null; stopRest(); close(); tab = 'home'; render(); }
   };
   document.addEventListener('click', e => { if (e.target.id === 'sheet' && !sheetLock) return close(); const b = e.target.closest('[data-a]'); if (b && !b.disabled && act[b.dataset.a]) act[b.dataset.a](b.dataset, b); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOn && !sheetLock) close(); });
-  document.addEventListener('input', e => { const t = e.target, d = t.dataset; if (d.o) ob[d.o] = t.value; else if (d.w) ws[d.w] = t.value; else if (d.t) { const [k, f] = d.t.split('.'); (tn.base[k] = tn.base[k] || {})[f] = t.value.trim().replace(',', '.'); } else if (d.h) { const v = Math.round(+t.value); if (t.value.trim() && v >= (d.h === 'min' ? 1 : 0) && v <= 5000) { hk[d.h] = d.h === 'min' ? clamp(v, 1, 600) : v; if (d.h === 'min' && $('[data-h=kcal]')) { hk.kcal = hkCal(hk.min); $('[data-h=kcal]').value = hk.kcal; } } } else if (d.n) inp[S.active.items[S.active.cur].x][d.n] = t.value.replace(',', '.'); else if (d.r) { const f = anim.find(f => f.rg === t); if (f) { f.on = false; draw(f, t.value / 100); const b = t.parentElement.querySelector('[data-a=fplay]'); if (b) b.innerHTML = ic('play'); } } });
-  document.addEventListener('change', e => { const d = e.target.dataset; if (d.s) { S.set[d.s] = e.target.checked ? 1 : 0; save(); render(1); } if (d.c === 'start' && /^\d{4}-\d\d-\d\d$/.test(e.target.value)) { S.start = e.target.value; refresh(); save(); render(1); } });
+  document.addEventListener('input', e => { const t = e.target, d = t.dataset; if (d.o) ob[d.o] = t.value; else if (d.w === 'who') putSt({ who: t.value.replace(/\s+/g, ' ').trim().slice(0, 120) }); else if (d.w) ws[d.w] = t.value; else if (d.t) { const [k, f] = d.t.split('.'); (tn.base[k] = tn.base[k] || {})[f] = t.value.trim().replace(',', '.'); } else if (d.h) { const v = Math.round(+t.value); if (t.value.trim() && v >= (d.h === 'min' ? 1 : 0) && v <= 5000) { hk[d.h] = d.h === 'min' ? clamp(v, 1, 600) : v; if (d.h === 'min' && $('[data-h=kcal]')) { hk.kcal = hkCal(hk.min); $('[data-h=kcal]').value = hk.kcal; } } } else if (d.n) inp[S.active.items[S.active.cur].x][d.n] = t.value.replace(',', '.'); else if (d.r) { const f = anim.find(f => f.rg === t); if (f) { f.on = false; draw(f, t.value / 100); const b = t.parentElement.querySelector('[data-a=fplay]'); if (b) b.innerHTML = ic('play'); } } });
+  document.addEventListener('change', e => { const d = e.target.dataset; if (d.w === 'who' && $('#wsm')) setTimeout(() => { if (!ws.busy && $('#wsm')) aiSheet(); }, 150); if (d.s) { S.set[d.s] = e.target.checked ? 1 : 0; save(); render(1); } if (d.c === 'start' && /^\d{4}-\d\d-\d\d$/.test(e.target.value)) { S.start = e.target.value; refresh(); save(); render(1); } });
 
   // ---------- 畫面 ----------
   function render(keep, err) {
@@ -517,13 +534,13 @@
     const full = !!ob || tab === 'train'; $('#nav').style.display = full ? 'none' : '';
     $('#view').innerHTML = ob ? vOb(err) : ({ home: vHome, train: vTrain, lib: vLib, fight: vFight, gear: vGear, me: vMe, plan: vPlan, raid: vRaid })[tab]();
     if (!full) { const g = S.game, dot = { home: G.daily(S, today()).some(q => q.ok && !q.got) || (g.wkDone && !g.wkChest), fight: g.energy > 0, me: G.achState(S).some(a => a.ok && !a.got), gear: g.tp > 0 || Object.values(g.gear).some(e => { const c = G.upCost(e); return e.lv < G.gearCap(e) && g.gold >= c.gold && g.stone >= c.stone; }) }; $('#nav').innerHTML = `<div>${[['home', '今日', 'home'], ['lib', '圖鑑', 'book'], ['fight', '冒險', 'sword'], ['gear', '裝備', 'gear'], ['me', '我的', 'me']].map(t => `<button data-a="tab" data-v="${t[0]}" ${({ plan: 'home', raid: 'fight' }[tab] || tab) === t[0] ? 'aria-current="page"' : ''}>${ic(t[2])}${t[1]}${dot[t[0]] ? '<span class="dot"></span>' : ''}</button>`).join('')}</div>`; }
-    aim.on = (tab === 'fight' || (tab === 'raid' && raidPhase() === 'fight')) && !ob && !S.set.auto; wake(tab === 'train' && !ob); figs(); scrollTo(0, keep ? y : 0);
+    aim.on = (tab === 'fight' || (tab === 'raid' && raidPhase() === 'fight')) && !ob && !S.set.auto; wake((tab === 'train' && !ob) || ws.busy); figs(); scrollTo(0, keep ? y : 0);
   }
   let lastDay = today();
   function wakeUp() { if (S.profile && !ob) { const msg = G.tick(S, today()); refresh(); save(); if (msg.length) toast(msg.includes('half') ? `歡迎回來。連續紀錄保留一半，現在是 ${S.game.streak} 週` : '歡迎回來。護符保住了你的連續紀錄'); } }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (today() !== lastDay) { lastDay = today(); wakeUp(); if (!sheetOn) render(1); } else if (tab === 'train') wake(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (today() !== lastDay) { lastDay = today(); wakeUp(); if (!sheetOn) render(1); } else if (tab === 'train' || ws.busy) wake(true); });
   if (history.state && history.state.sheet) history.replaceState(null, '');
-  refresh(); wakeUp(); render(); requestAnimationFrame(loop); AIArt.load().then(n => { if (n && !sheetOn && !ob) render(1); });
+  refresh(); wakeUp(); render(); requestAnimationFrame(loop); AIArt.load().then(n => { if (n && st.brief) AIArt.adopt(st); if (n && !sheetOn && !ob) render(1); });
   if ('serviceWorker' in navigator && !window.Capacitor && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) initSW();
   whatsNew();
   window.__app = { ver: APP_VERSION, get S() { return S; }, get A() { return A; }, get P() { return P; }, get L() { return L; }, get hkUrl() { return hk && hkUrl(); }, act, render, setTab: t => { tab = t; render(); }, aim };

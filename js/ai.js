@@ -2,7 +2,7 @@
    流程：先用文字和 AI 討論畫風 → 試畫一張 → 確認後才畫其他張 → 新圖先放草稿，按套用才會換掉。
    金鑰與圖片只存在這支手機；送出去的只有角色描述、討論畫風時打的字和試畫圖，不含身體或訓練資料。 */
 (function () {
-  const URL_ = 'https://generativelanguage.googleapis.com/v1beta/interactions', MODEL = 'gemini-nano-banana-3', PRICE = .0336, TALK = 'gemini-3.5-flash-lite', KEY = 'gymquest.aikey', SKEY = 'gymquest.style';
+  const URL_ = 'https://generativelanguage.googleapis.com/v1beta/interactions', MODEL = 'gemini-nano-banana-3', PRICE = .0336, TALK = 'gemini-3.5-flash-lite', KEY = 'gymquest.aikey', SKEY = 'gymquest.style', MKEY = 'gymquest.artmeta';
   // 起點：名稱、給圖片模型的英文描述、給使用者看的特徵
   const STYLES = {
     paint: ['厚塗奇幻', 'highly detailed digital painting, fantasy RPG concept art, rich brushwork, dramatic rim light', ['厚重筆觸', '強烈的輪廓光', '細節多']],
@@ -49,9 +49,12 @@
     'yamata no orochi, a colossal green eight-headed eight-tailed serpent dragon, one large central head and seven smaller heads on long necks, red eyes, golden crest'];
   const BG = ['misty Japanese bamboo forest at dusk with a large pale moon', 'quiet Japanese pond with lily pads, a weeping willow and a red torii gate, misty hills', 'old stone path lined with red torii gates and lanterns at purple sunset', 'snowy Japanese village below Mount Fuji with pine trees', 'abandoned Japanese temple with a pagoda and stone lanterns under a violet night sky, blue spirit flames', 'Heian-era Japanese city rooftops with rows of glowing lanterns under a huge full moon', 'underwater Japanese dragon palace with teal roofs, red pillars, corals and light rays', 'Japanese hell landscape with needle mountains, rivers of lava and a dark red torii', 'heavenly realm above the clouds with a great red torii, golden sun rays and floating pagodas'];
   const PET = { mouse: 'tiny brown mouse lifting a dumbbell', cat: 'orange cat with a kettlebell', snake: 'friendly green snake coiled like a battle rope', panda: 'calm panda in a yoga pose with bamboo' };
-  const LIST = [...MON.map((_, i) => 'yo-' + i), ...BG.map((_, i) => 'jp-' + i), ...Object.keys(PET).map(k => 'pet-' + k)];
-  function prompt(slot, st) {
+  // 主角 6 種造型：0 便服，1–5 對應最高的裝備階級
+  const LOOK = ['teal training shirt, dark training trousers and hand wraps, no armour', 'simple grey iron gloves, belt and boots with a short grey cape', 'well-made green armour pieces, gloves, boots and a green cape', 'fine blue armour with a horned helmet and blue cape', 'epic purple armour with a horned helmet, glowing gems and purple cape', 'legendary golden armour with a horned helmet, radiant gems and golden cape'];
+  const LIST = [...MON.map((_, i) => 'yo-' + i), ...BG.map((_, i) => 'jp-' + i), ...Object.keys(PET).map(k => 'pet-' + k), ...LOOK.map((_, i) => 'hero-' + i)];
+  function prompt(slot, st, who = '') {
     const [t, k] = slot.split('-');
+    if (t === 'hero') return `The player's hero in a mobile fitness RPG. ${who ? `Appearance requested by the user (may be in Chinese): ${who}` : 'Appearance: an athletic young adventurer with short dark hair and a red headband'}. Outfit: ${LOOK[k]}. Single character, full body, centered, confident battle-ready stance, facing slightly right, friendly for all ages, transparent background, no text, no frame, no ground. Style: ${st}.`;
     if (t === 'jp') return `${BG[k]}. Wide empty battle background for a mobile game, ground plane in the lower third, no characters, no text. Style: ${st}.`;
     return `${t === 'yo' ? 'Game enemy, a yokai from Japanese folklore: ' + MON[k] : 'Small companion pet: ' + PET[k]}. Single character, full body, centered, facing slightly left, friendly for all ages, transparent background, no text, no frame, no ground. Style: ${st}.`;
   }
@@ -64,44 +67,78 @@
   const known = k => k === 'sample' || LIST.includes(k.replace(/^new:/, ''));
   let old = []; // 1.5 以前的 AI 圖畫的是舊怪物，不再顯示，由使用者決定要不要刪
   async function load() { try { const ks = await run('readonly', s => s.getAllKeys()), vs = await run('readonly', s => s.getAll()); old = ks.filter(k => /^(new:)?(mon|bg)-\d+$/.test(k)); ks.forEach((k, i) => { if (typeof k === 'string' && known(k) && vs[i] instanceof Blob) { setUrl(k, vs[i]); blobs[k] = vs[i]; } }); } catch (e) { } return Object.keys(urls).length; }
-  async function put(k, b) { setUrl(k, b); blobs[k] = b; try { await run('readwrite', s => s.put(b, k)); } catch (e) { throw err('圖片存不進手機，可能是空間不足', 1); } }
-  async function del(ks) { ks.forEach(k => { if (urls[k]) URL.revokeObjectURL(urls[k]); delete urls[k]; delete blobs[k]; }); try { await run('readwrite', s => { ks.forEach(k => s.delete(k)); }); } catch (e) { } }
+  // 每張圖記住是用哪個畫風畫的，才知道還缺哪些、可以從哪裡接著畫
+  let meta = {}; try { meta = JSON.parse(localStorage.getItem(MKEY)) || {}; } catch (e) { }
+  const saveMeta = () => { try { localStorage.setItem(MKEY, JSON.stringify(meta)); } catch (e) { } };
+  const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+  const styleId = (k, st) => hash(st.brief + (k.startsWith('hero') ? '|' + (st.who || '') : ''));
+  const done = (k, st) => ['new:' + k, k].some(q => urls[q] && meta[q] === styleId(k, st));
+  const undo = ks => { ks.forEach(k => { for (const q of [k, 'new:' + k]) if (urls[q]) meta[q] = '-'; }); saveMeta(); }; // 記成「-」而不是刪掉，重開 App 才不會被當成畫好了
+  function adopt(st) { let n = 0; for (const q in urls) if (q !== 'sample' && !(q in meta)) { meta[q] = styleId(q.replace(/^new:/, ''), st); n++; } if (n) saveMeta(); } // 1.6 以前畫好的圖沒有記錄，當成目前的畫風
+  async function put(k, b, id) { setUrl(k, b); blobs[k] = b; if (id !== undefined) { meta[k] = id; saveMeta(); } try { await run('readwrite', s => s.put(b, k)); } catch (e) { throw err('圖片存不進手機，可能是空間不足', 1); } }
+  async function del(ks) { ks.forEach(k => { if (urls[k]) URL.revokeObjectURL(urls[k]); delete urls[k]; delete blobs[k]; delete meta[k]; }); saveMeta(); try { await run('readwrite', s => { ks.forEach(k => s.delete(k)); }); } catch (e) { } }
   const drafts = () => LIST.filter(k => urls['new:' + k]), count = () => LIST.filter(k => urls[k]).length;
   const dropOld = () => { const ks = old; old = []; return del(ks); };
   const clear = all => del([...Object.keys(urls).filter(k => all || LIST.includes(k)), ...(all ? old.splice(0) : [])]);
-  async function apply(ks) { for (const k of ks) { const b = blobs['new:' + k]; if (b) { await put(k, b); await del(['new:' + k]); } } }  // ---- 呼叫 API ----
+  async function apply(ks) { for (const k of ks) { const b = blobs['new:' + k]; if (b) { await put(k, b, meta['new:' + k] || ''); await del(['new:' + k]); } } }
+  // ---- 呼叫 API ----
   function findImage(o) { // 回應格式可能微調，逐層找 type=image 的資料
     if (!o || typeof o !== 'object') return null;
     if (typeof o.data === 'string' && o.data.length > 100 && (o.type === 'image' || /^image\//.test(o.mime_type || ''))) return { data: o.data, mime: /^image\/(png|jpeg|webp)$/.test(o.mime_type || '') ? o.mime_type : 'image/png' };
     for (const k in o) { const r = findImage(o[k]); if (r) return r; } return null;
   }
-  async function shrink(blob, w, h) { // 縮小後再存，避免塞滿手機
-    const u = URL.createObjectURL(blob); try { const im = new Image(); im.src = u; await im.decode(); const k = Math.min(1, w / im.naturalWidth, h / im.naturalHeight), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return await new Promise(r => c.toBlob(b => r(b || blob), 'image/webp', .88)); } finally { URL.revokeObjectURL(u); }
+  async function shrink(blob, w, h, trim) { // 縮小後再存，避免塞滿手機；角色圖順便裁掉透明邊，大小才會一致
+    const u = URL.createObjectURL(blob); try {
+      const im = new Image(); im.src = u; await im.decode(); const mk = (a, b) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(a)), height: Math.max(1, Math.round(b)) }), W = im.naturalWidth, H = im.naturalHeight; let x = 0, y = 0, cw = W, ch = H;
+      if (trim) { const s = Math.min(1, 256 / Math.max(W, H)), t = mk(W * s, H * s), g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, t.width, t.height); const d = g.getImageData(0, 0, t.width, t.height).data; let l = t.width, r = -1, a = t.height, b = -1; for (let q = 0, i = 3; i < d.length; i += 4, q++) if (d[i] > 24) { const px = q % t.width, py = q / t.width | 0; if (px < l) l = px; if (px > r) r = px; if (py < a) a = py; if (py > b) b = py; }
+        if (r - l > 8 && b - a > 8) { x = Math.max(0, (l - 2) / s); y = Math.max(0, (a - 2) / s); cw = Math.min(W - x, (r - l + 5) / s); ch = Math.min(H - y, (b - a + 5) / s); } }
+      const k = Math.min(1, w / cw, h / ch), c = mk(cw * k, ch * k); c.getContext('2d').drawImage(im, x, y, cw, ch, 0, 0, c.width, c.height); return await new Promise(r => c.toBlob(b => r(b || blob), 'image/webp', .88)); } finally { URL.revokeObjectURL(u); }
   }
-  const err = (t, stop) => Object.assign(new Error(t), { stop });
+  // stop=整批都不用再試；wait=可以自動重試，數字是每次等幾秒
+  const err = (t, stop, wait) => Object.assign(new Error(t), { stop, wait });
+  async function steady(f, signal, note) { // 遇到限速、忙碌或斷線就等一下再繼續
+    for (let n = 0; ;) try { return await f(); } catch (e) {
+      if (signal.aborted || !e.wait || n >= e.wait.length) throw e;
+      for (let s = e.wait[n++]; s > 0 || document.hidden; s--) { if (signal.aborted) throw err('已停止', 1); note(`${e.message}，${Math.max(1, s)} 秒後自動繼續`); await new Promise(r => setTimeout(r, AIArt.tick)); }
+      if (signal.aborted) throw err('已停止', 1); note('');
+    }
+  }
   const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(r.error); r.readAsDataURL(b); });
   const imgPart = async b => ({ type: 'image', mime_type: b.type || 'image/webp', data: await b64(b) });
   async function call(body, signal, pic) {
     const key = getKey(); if (!key) throw err('請先貼上金鑰', 1);
-    let r; try { r = await fetch(URL_, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) }); }
-    catch (e) { throw err(e.name === 'AbortError' ? '已停止' : '連不上 Google，請確認網路', 1); }
-    const j = await r.json().catch(() => null);
-    if (!r.ok) { const m = String((j && (j.error || (j[0] && j[0].error)) || {}).message || ''); throw err(/api key/i.test(m) || r.status === 401 || r.status === 403 ? '金鑰無效或沒有權限' : r.status === 429 ? (pic ? '額度用完或太頻繁。圖片模型沒有免費額度，請確認已開啟付費' : '額度用完或太頻繁，請等一下再試') : `Google 回傳錯誤 ${r.status}：${m.slice(0, 120)}`, 1); }
+    const ctl = new AbortController(), off = () => ctl.abort(), tm = setTimeout(off, 3e5); if (signal) { if (signal.aborted) off(); signal.addEventListener('abort', off); }
+    let r, j; try { r = await fetch(URL_, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) }); j = await r.json().catch(e => { if (r.ok) throw e; return null; }); }
+    catch (e) { throw signal && signal.aborted ? err('已停止', 1) : err(ctl.signal.aborted ? 'Google 太久沒回應' : '連不上 Google，請確認網路', 1, [3, 8, 20]); }
+    finally { clearTimeout(tm); if (signal) signal.removeEventListener('abort', off); }
+    if (!r.ok) {
+      const x = (j && (j.error || (j[0] && j[0].error))) || {}, m = String(x.message || ''), code = String(x.code || ''), s = r.status;
+      if (/api key/i.test(m) || s === 401 || s === 403) throw err('金鑰無效或沒有權限', 1);
+      if (s === 402 || /prepay|credit/i.test(m)) throw err('Google 帳戶的預付餘額用完了，請到 Google AI Studio 加值', 1);
+      if (s === 429 && (code === 'quota_exceeded' || /per ?day|daily/i.test(m))) throw err('Google 今天的額度用完了，台灣時間下午 3–4 點重置', 1);
+      if (s === 429) throw err(pic ? 'Google 說畫太快了，或額度不足' : 'Google 說太快了，或額度不足', 1, [10, 20, 40, 60]);
+      if (s === 408 || s >= 500) throw err('Google 暫時忙不過來', 1, [5, 10, 20, 40]);
+      throw err(`Google 沒接受這個要求（${s}）：${m.slice(0, 120)}`, !pic); // 單張被拒絕時，整批照樣往下畫
+    }
     return j;
   }
   // 畫一張。ref＝沿用這張圖的畫風；edit＋img＝照文字修改這張圖
-  async function draw(slot, brief, { ref, img, edit, signal } = {}) {
+  // hero＝主角的另一種造型，用來保持同一張臉
+  async function draw(slot, brief, { ref, img, edit, who, hero, signal } = {}) {
     const bg = slot.startsWith('jp'), input = [];
     const fmt = bg ? { type: 'image', mime_type: 'image/jpeg', aspect_ratio: '16:9', image_size: '1K' } : { type: 'image', mime_type: 'image/png', background: 'transparent', aspect_ratio: '1:1', image_size: '1K' };
     if (img && edit) input.push({ type: 'text', text: `Edit the attached image as requested. Keep the same subject, pose and framing unless asked otherwise. ${bg ? 'No characters, no text.' : 'Keep the background transparent, no text.'} Overall style: ${brief}. Request (may be in Chinese): ${edit}` }, await imgPart(img));
-    else { input.push({ type: 'text', text: prompt(slot, brief) + (ref ? ' The attached image is only a style reference: match its line quality, colouring, shading and level of detail, but do not copy its subject.' : '') }); if (ref) input.push(await imgPart(ref)); }
-    const im = findImage(await call({ model: MODEL, input, response_format: fmt }, signal, 1)); if (!im) throw err('這張沒有產生圖片');
+    else {
+      input.push({ type: 'text', text: prompt(slot, brief, who) + (ref ? ' The first attached image is only a style reference: match its line quality, colouring, shading and level of detail, but do not copy its subject.' : '') + (hero ? ' The last attached image is this same hero in another outfit: keep the same face, hair and body, change only the outfit.' : '') });
+      if (ref) input.push(await imgPart(ref)); if (hero) input.push(await imgPart(hero));
+    }
+    const im = findImage(await call({ model: MODEL, input, response_format: fmt }, signal, 1)); if (!im) throw err('Google 沒有畫出這張', 0, [2]);
     const bin = atob(im.data), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
-    return shrink(new Blob([a], { type: im.mime }), bg ? 960 : 420, bg ? 540 : 420);
+    return shrink(new Blob([a], { type: im.mime }), bg ? 960 : 420, bg ? 540 : 420, !bg);
   }
   // ---- 和 AI 討論畫風：只回文字，不畫圖 ----
   const SCHEMA = { type: 'object', properties: { reply: { type: 'string' }, name: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, brief: { type: 'string' }, ask: { type: 'array', items: { type: 'string' } } }, required: ['reply', 'name', 'points', 'brief', 'ask'] };
-  const RULE = `You are an art director helping the owner of a mobile fitness RPG decide the art style for monsters, pets and battle backgrounds. The monsters are 36 yokai from Japanese folklore (kappa, tengu, oni, yuki-onna and so on) and the backgrounds are Japanese landscapes. You only discuss; you never draw. Read the conversation and update the style.
+  const RULE = `You are an art director helping the owner of a mobile fitness RPG decide the art style for the hero, monsters, pets and battle backgrounds. The monsters are 36 yokai from Japanese folklore (kappa, tengu, oni, yuki-onna and so on) and the backgrounds are Japanese landscapes. You only discuss; you never draw. Read the conversation and update the style.
 Return JSON: reply = Traditional Chinese (Taiwan), at most 3 short sentences, say what you changed in the style, and ask one question if something important is still unclear; name = Traditional Chinese style name, at most 8 characters; points = 3 to 5 Traditional Chinese phrases, each at most 12 characters, describing line, colour, light, texture, mood; brief = English art direction for an image model, at most 80 words, only about style, never about a specific character; ask = 2 or 3 short Traditional Chinese replies the user may want to tap next.
 Keep everything the user already agreed to unless they change it. If they name an artist, studio or game, translate it into general visual traits and do not put the name in brief. Keep it friendly for all ages. If a picture is attached, it is the latest test drawing in the current style; use it to understand the feedback.`;
   function findText(o) { let s = ''; const go = v => { if (!v || typeof v !== 'object') return; if (v.type === 'thought') return; if (v.type === 'text' && typeof v.text === 'string') { s += v.text; return; } for (const k in v) go(v[k]); }; go(o && o.steps || o); return s; }
@@ -115,9 +152,10 @@ Keep everything the user already agreed to unless they change it. If they name a
     const r = { reply: cut(o && o.reply, 400), name: cut(o && o.name, 12), brief: cut(o && o.brief, 900), points: list(o && o.points, 5, 24), ask: list(o && o.ask, 3, 30) };
     if (!r.reply || !r.brief) throw err('AI 的回覆不完整，請再送一次'); return r;
   }
-  const blank = () => ({ name: '', brief: '', points: [], ask: [], msgs: [], tried: '', slot: '' });
-  function getStyle() { try { const o = JSON.parse(localStorage.getItem(SKEY)) || {}; return { name: cut(o.name, 12), brief: cut(o.brief, 900), points: list(o.points, 5, 24), ask: list(o.ask, 3, 30), tried: cut(o.tried, 900), slot: LIST.includes(o.slot) ? o.slot : '', msgs: arr(o.msgs).filter(m => m && typeof m.t === 'string').map(m => ({ me: m.me ? 1 : 0, t: m.t.slice(0, 400) })).slice(-30) }; } catch (e) { return blank(); } }
-  const setStyle = s => { try { s ? localStorage.setItem(SKEY, JSON.stringify({ ...s, msgs: s.msgs.slice(-30) })) : localStorage.removeItem(SKEY); } catch (e) { } };  const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+  const blank = () => ({ name: '', brief: '', points: [], ask: [], msgs: [], tried: '', slot: '', who: '' });
+  function getStyle() { try { const o = JSON.parse(localStorage.getItem(SKEY)) || {}; return { name: cut(o.name, 12), brief: cut(o.brief, 900), points: list(o.points, 5, 24), ask: list(o.ask, 3, 30), tried: cut(o.tried, 900), slot: LIST.includes(o.slot) ? o.slot : '', who: cut(o.who, 120), msgs: arr(o.msgs).filter(m => m && typeof m.t === 'string').map(m => ({ me: m.me ? 1 : 0, t: m.t.slice(0, 400) })).slice(-30) }; } catch (e) { return blank(); } }
+  const setStyle = s => { try { s ? localStorage.setItem(SKEY, JSON.stringify({ ...s, msgs: s.msgs.slice(-30) })) : localStorage.removeItem(SKEY); } catch (e) { } };
+  const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
   const setKey = k => { try { k ? localStorage.setItem(KEY, k) : localStorage.removeItem(KEY); } catch (e) { } };
-  window.AIArt = { STYLES, LIST, PRICE, prompt, url: k => urls[k], blob: k => blobs[k], count, drafts, old: () => old.length, dropOld, load, put, del, clear, apply, draw, talk, blank, getStyle, setStyle, getKey, setKey };
+  window.AIArt = { STYLES, LIST, PRICE, prompt, url: k => urls[k], blob: k => blobs[k], count, drafts, old: () => old.length, dropOld, tick: 1000, steady, styleId, done, undo, adopt, load, put, del, clear, apply, draw, talk, blank, getStyle, setStyle, getKey, setKey };
 })();
