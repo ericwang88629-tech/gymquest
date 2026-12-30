@@ -8,23 +8,23 @@
   const arr = v => Array.isArray(v) ? v : [], pick = (v, o, d) => o.includes(v) ? v : d;
   const obj = v => v && typeof v === 'object' ? v : {}, has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const item = i => ({ x: i.x, sets: int(i.sets, 1, 8, 2), reps: [int(arr(i.reps)[0], 1, 300, 8), int(arr(i.reps)[1], 1, 300, 12)] });
-  const fresh = () => ({ v: 1, profile: null, set: { sound: 1, vib: 1, hide: 0, auto: 0, migrated: 0, hk: 0 }, start: Game.dkey(), next: 0, sessions: [], cardio: [], weights: [], rests: [], active: null, gated: false, custom: null, base: {}, game: Game.freshGame() });
+  const fresh = () => ({ v: 1, profile: null, set: { sound: 1, vib: 1, hide: 0, auto: 0, migrated: 0, hk: 0 }, start: Game.dkey(), next: 0, sessions: [], cardio: [], weights: [], rests: [], active: null, gated: false, custom: null, stash: null, base: {}, game: Game.freshGame() });
   function clean(o) {
     o = obj(o); const s = fresh(), p = o.profile;
     if (p && typeof p === 'object') {
       const q = { name: str(p.name, 12), h: n(p.h, 0, 300), w: n(p.w, 0, 400), age: int(p.age, 0, 120), sex: pick(p.sex, ['m', 'f', 'x'], 'x'), waist: p.waist ? n(p.waist, 0, 300) : '', exp: pick(p.exp, ['new', 'mid', 'adv'], 'new'),
-        days: int(p.days, 2, 6, 3), lvl: pick(p.lvl, ['easy', 'std', 'hard', 'max'], 'std'), style: pick(p.style, ['auto', 'hyp', 'str', 'end', 'fit'], 'auto'), mins: pick(Number(p.mins), [30, 45, 60, 75, 90], 60), focus: arr(p.focus).filter(m => has(Plan.MUS, m)).slice(0, 2), goal: pick(p.goal, ['auto', 'cut', 'gain', 'fit'], 'auto'), place: pick(p.place, ['gym', 'home'], 'gym'), flags: arr(p.flags).filter(f => Health.SCREEN.some(x => x[0] === f)), limits: arr(p.limits).filter(l => ['knee', 'back', 'shoulder'].includes(l)), cleared: !!p.cleared };
+        days: int(p.days, 2, 6, 3), lvl: pick(p.lvl, ['easy', 'std', 'hard', 'max'], 'std'), style: pick(p.style, ['auto', 'hyp', 'str', 'end', 'fit'], 'auto'), mins: pick(Number(p.mins), [30, 45, 60, 75, 90], 60), focus: arr(p.focus).filter(m => has(Plan.MUS, m)).slice(0, 2), goal: pick(p.goal, ['auto', 'cut', 'gain', 'fit'], 'auto'), place: pick(p.place, ['gym', 'home'], 'gym'), db: p.db === undefined ? (p.place === 'home' ? 1 : 0) : Number(p.db) ? 1 : 0, flags: arr(p.flags).filter(f => Health.SCREEN.some(x => x[0] === f)), limits: arr(p.limits).filter(l => ['knee', 'back', 'shoulder'].includes(l)), cleared: !!p.cleared };
       if (!Health.validate(q).length) s.profile = q;
     }
     for (const k in s.set) s.set[k] = obj(o.set)[k] ? 1 : k in obj(o.set) ? 0 : s.set[k];
     s.start = date(o.start) || s.start; s.next = int(o.next, 0, 1e6, 0);
-    s.sessions = arr(o.sessions).map(x => obj(x)).filter(x => date(x.date)).map(x => ({ id: int(x.id, 0, 1e15, 0), date: x.date, name: str(x.name, 20), mini: !!x.mini, done: !!x.done, hk: x.hk ? 1 : 0, feel: int(x.feel, -1, 1, 0), rd: pick(x.rd, ['good', 'ok', 'low'], 'ok'),
+    s.sessions = arr(o.sessions).map(x => obj(x)).filter(x => date(x.date)).map(x => ({ id: int(x.id, 0, 1e15, 0), date: x.date, name: str(x.name, 20), mini: !!x.mini, done: !!x.done, ...(['gym', 'home', 'body'].includes(x.place) ? { place: x.place } : {}), hk: x.hk ? 1 : 0, feel: int(x.feel, -1, 1, 0), rd: pick(x.rd, ['good', 'ok', 'low'], 'ok'),
       ...(Array.isArray(x.plan) ? { plan: x.plan.map(obj).filter(i => has(EX, i.x)).slice(0, 14).map(i => ({ ...item(i), rest: int(i.rest, 20, 400, 90), rir: int(i.rir, 0, 6, 2) })) } : {}),
       sets: arr(x.sets).map(obj).filter(y => Object.prototype.hasOwnProperty.call(EX, y.x)).map(y => ({ x: y.x, w: n(y.w, 0, 999), r: int(y.r, 0, 999, 0), rir: y.rir === undefined ? undefined : int(y.rir, 0, 4, 2), rw: y.rw ? 1 : 0, ...(y.t ? { t: int(y.t, 0, 1e15, 0) } : {}) })) }));
     s.cardio = arr(o.cardio).map(obj).filter(x => date(x.date) && Object.prototype.hasOwnProperty.call(CARDIO, x.x)).map(x => ({ date: x.date, x: x.x, min: int(x.min, 0, 600, 0), rpe: int(x.rpe, 1, 3, 2) }));
     s.weights = arr(o.weights).map(obj).filter(x => date(x.date)).map(x => ({ date: x.date, kg: n(x.kg, 25, 300, 60), waist: x.waist ? n(x.waist, 40, 220) : '' }));
     s.rests = [...new Set(arr(o.rests).filter(date))];
-    const cu = obj(o.custom); if (typeof cu.sig === 'string') { s.custom = { sig: cu.sig.slice(0, 40), days: {} }; for (let k = 0; k < 6; k++) { const l = arr(obj(cu.days)[k]).map(obj).filter(i => has(EX, i.x)).slice(0, 14).map(item); if (l.length) s.custom.days[k] = l; } }
+    for (const c of ['custom', 'stash']) { const cu = obj(o[c]); if (typeof cu.sig === 'string') { s[c] = { sig: cu.sig.slice(0, 40), days: {} }; for (let k = 0; k < 6; k++) { const l = arr(obj(cu.days)[k]).map(obj).filter(i => has(EX, i.x)).slice(0, 14).map(item); if (l.length) s[c].days[k] = l; } } } // stash：另一個場地手動改過的課表
     ['bsquat', 'bench', 'deadlift', 'ohp'].forEach(k => { const b = obj(obj(o.base)[k]); if (n(b.w, 0, 500, 0) > 0) s.base[k] = { w: n(b.w, 1, 500), r: int(b.r, 1, 20, 5) }; });
     const a = obj(o.active); if (s.sessions.some(x => x.id === a.id && !x.done)) {
       const items = arr(a.items).map(obj).filter(i => Object.prototype.hasOwnProperty.call(EX, i.x)).map(i => ({ ...item(i), rest: int(i.rest, 20, 400, 90), rir: int(i.rir, 0, 5, 2) }));
