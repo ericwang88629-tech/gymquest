@@ -28,7 +28,7 @@ html[data-skin] #nav button{border-radius:18px;margin:2px;min-height:54px}html[d
 html[data-skin] #view{padding-bottom:calc(var(--sb) + 112px)}html[data-skin] #upd{bottom:calc(var(--sb) + 88px)}
 html[data-skin] .fig{border-radius:18px;background:var(--stage);border:1px solid var(--edge)}
 html[data-skin] .lib button{border:1px solid var(--edge);border-radius:18px;box-shadow:var(--sh);background:var(--cardi),var(--card)}html[data-skin] .lib .fig{border-radius:12px;border:0}
-html[data-skin] .map div{border:1px solid var(--edge);border-radius:14px;background:var(--cardi),var(--card)}html[data-skin] .map .now{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+html[data-skin] .map button{border:1px solid var(--edge);border-radius:14px;background:var(--cardi),var(--card)}html[data-skin] .map .now{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 html[data-skin] .arena{border:1px solid var(--edge2);border-radius:var(--r);box-shadow:var(--sh)}html[data-skin] .hud{background:var(--hud);color:var(--ink);border-radius:14px;padding:10px 12px}
 html[data-skin] .slot{border-left:1px solid var(--edge);box-shadow:inset 5px 0 0 var(--rc),var(--sh);overflow:hidden}
 html[data-skin] .hint{border-radius:14px}html[data-skin] #sheet>div{border-radius:26px 26px 0 0;background:var(--cardi),var(--card)}html[data-skin] .shh{background:var(--card)}
