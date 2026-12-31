@@ -32,7 +32,10 @@
     }
     const g = obj(o.game), t = s.game;
     ['xp', 'gold', 'stone', 'essence', 'energy', 'snack', 'tp', 'streak', 'best', 'kills', 'raids'].forEach(k => t[k] = int(g[k], 0, 1e7, t[k]));
-    t.lv = int(g.lv, 1, 999, 1); t.stage = int(g.stage, 0, Game.STG - 1, 0); t.round = int(g.round, 1, 99, 1); t.guard = int(g.guard, 0, 2, 1);
+    t.lv = int(g.lv, 1, 999, 1); // 1.9 以前只有日本一個世界，用 stage、round 記錄
+    if (Array.isArray(g.at)) { t.at = t.at.map((_, i) => int(g.at[i], 0, Game.WORLDS[i].len - 1, 0)); t.clear = t.clear.map((_, i) => int(arr(g.clear)[i], 0, 99, 0)); if (!t.clear.some(Boolean)) t.at = [t.at[0], 0, 0]; t.world = Game.canWarp(s) ? int(g.world, 0, 2, 0) : 0; }
+    else { t.at[0] = int(g.stage, 0, Game.WORLDS[0].len - 1, 0); t.clear[0] = int(g.round, 1, 99, 1) - 1; }
+    t.guard = int(g.guard, 0, 2, 1);
     t.hp = g.hp === null || g.hp === undefined ? null : n(g.hp, 1, 1e9); t.shield = t.hp === null ? null : n(g.shield, 0, 1e9, 0);
     for (const k in t.gems) t.gems[k] = t.gems[k].map((_, i) => int(arr(obj(g.gems)[k])[i], 0, 9999, 0));
     for (const k in t.gear) { const e = obj(obj(g.gear)[k]), m = obj(e.gem), r = int(e.rar, 0, 4, 0); t.gear[k] = { rar: r, lv: int(e.lv, 0, 4 + r * 4, 0), gem: Object.prototype.hasOwnProperty.call(Game.GEMS, m.t) ? { t: m.t, l: int(m.l, 1, 5, 1) } : null }; }

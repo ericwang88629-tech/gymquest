@@ -1,4 +1,4 @@
-/* 36 隻日本妖怪與 9 個場景的內建圖（接在 art.js 之後，順序和 game.js 的 MON、REG 一致）。
+/* 36 隻日本妖怪與 9 個場景的內建圖（接在 art.js 之後，順序和 game.js 的 MON、REG 一致）。另外兩個世界在 worlds.js。
    每隻的參數：f=漸層填色 c=主色 d=描邊 l=亮部。畫布 160 寬，地面在 y=131。 */
 (function () {
   const { P, C, E, RR, G, sh, eyes, fang, hill, M, BG } = Art._;
@@ -187,4 +187,5 @@
     ['#2A2F7A', '#F4B98C', () => stars(16) + C(180, 84, 40, '#FFF0C0') + [...Array(16)].map((_, i) => G(`rotate(${i * 22.5} 180 84)`, P('M176 36 L180 6 L184 36Z', '#FFE39A', 0, 0, 'opacity=".55"'))).join('') + torii(180, 160, 1.7, '#D9472F', '#5c150d') + [[40, 128, 58], [320, 120, 60], [100, 152, 66], [262, 150, 70]].map(([x, y, w], i) => E(x, y, w, 14, i < 2 ? '#F7D9D2' : '#FBEBDD') + E(x - w * .3, y - 11, w * .4, 14, i < 2 ? '#F7D9D2' : '#FBEBDD') + E(x + w * .22, y - 14, w * .36, 16, i < 2 ? '#F7D9D2' : '#FBEBDD')).join('') + pagoda(46, 118, 2, '#8A5AA8', '#F1DFF2', '#3a2358') + pagoda(320, 110, 2, '#8A5AA8', '#F1DFF2', '#3a2358')
       + P('M0 172 Q30 156 60 170 Q96 154 130 170 Q170 156 206 170 Q240 154 276 170 Q312 156 360 168 V220 H0Z', '#FFF6EC') + P('M0 190 Q50 178 100 190 T200 190 T300 190 T360 188 V220 H0Z', '#EBD3E0')]
   );
+  Object.assign(Art._, { two, line, rope, wisp, flame, slit, horn, teeth, stars }); // worlds.js 也會用到
 })();

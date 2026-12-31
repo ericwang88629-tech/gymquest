@@ -29,8 +29,9 @@
     hit: { n: tr('直拳'), c: 1, m: 1, lv: 1, d: tr('基本攻擊') }, smash: { n: tr('重擊'), c: 3, m: 3.5, lv: 3, d: tr('比三次直拳更痛'), skill: 1 },
     pierce: { n: tr('破甲'), c: 2, m: 1.7, lv: 5, d: tr('打碎護盾'), skill: 1, brk: 1 }, rush: { n: tr('全力連打'), c: 5, m: 6.4, lv: 8, d: tr('最高單次傷害'), skill: 1 }
   };
-  const REG = [tr('霧隱竹林'), tr('河童沼澤'), tr('百鬼古道'), tr('雪女冰原'), tr('荒廢古寺'), tr('夜行之都'), tr('深海龍宮'), tr('地獄火山'), tr('高天原')];
-  // 名稱、弱點部位、傳說、主色。順序和 yokai.js 的圖、ai.js 的英文描述一致；每 4 隻的最後一隻是首領
+  const REG = [tr('霧隱竹林'), tr('河童沼澤'), tr('百鬼古道'), tr('雪女冰原'), tr('荒廢古寺'), tr('夜行之都'), tr('深海龍宮'), tr('地獄火山'), tr('高天原'),
+    tr('低語森林'), tr('巨石迷宮'), tr('幽暗古堡'), tr('沉船海灣'), tr('巨龍山脈'), tr('霓虹後巷'), tr('廢棄工廠'), tr('資料中心'), tr('天空軌道站'), tr('核心高塔')];
+  // 名稱、弱點部位、傳說、主色。順序和 yokai.js、worlds.js 的圖、ai.js 的英文描述一致；每 4 隻的最後一隻是首領
   const MON = [
     [tr('唐傘小僧'), 'leg', tr('放了一百年的舊油紙傘變成的妖怪。一隻眼、一條腿，最愛突然跳出來吐舌頭嚇人。'), '#B5483A'],
     [tr('提燈鬼'), 'pull', tr('破掉的紙燈籠成了精，裂口就是嘴巴。夜裡會忽明忽暗，等人靠近。'), '#E0803A'],
@@ -67,15 +68,64 @@
     [tr('烏天狗'), 'core', tr('長著烏鴉嘴和黑翅膀的山中劍客，速度極快，會教有緣人武藝。'), '#46526B'],
     [tr('大天狗'), 'leg', tr('紅臉長鼻的山神，羽扇一揮就是狂風。看不慣自大的人。'), '#C8432F'],
     [tr('九尾狐'), 'push', tr('活了千年的狐狸，九條尾巴像火焰散開，聰明到能騙過國王。'), '#F0C46A'],
-    [tr('八岐大蛇'), 'pull', tr('八個頭、八條尾巴的巨蛇，身體橫跨八座山谷。神話裡被灌醉後才被打倒。'), '#4E8C5A']];
+    [tr('八岐大蛇'), 'pull', tr('八個頭、八條尾巴的巨蛇，身體橫跨八座山谷。神話裡被灌醉後才被打倒。'), '#4E8C5A'],
+    // 西方奇幻
+    [tr('哥布林'), 'leg', tr('森林裡的綠皮小賊，專偷亮晶晶的東西。腿短跑不遠，卻總以為自己跑得掉。'), '#7FA84A'],
+    [tr('寶箱怪'), 'pull', tr('假裝成寶箱等人來開。蓋子一掀開，迎接你的是一排牙齒。'), '#A8652F'],
+    [tr('樹人'), 'core', tr('守護森林的老樹，走一步要想半天。只要不亂折樹枝，它就很和氣。'), '#7A5A38'],
+    [tr('狼人'), 'leg', tr('滿月一出來就變身的獵人，跑得比風快。天亮後，他完全不記得昨晚的事。'), '#7C8798'],
+    [tr('山怪'), 'push', tr('住在石橋下的大塊頭，要過橋的人都得先跟他比力氣。最怕太陽。'), '#6E9A8A'],
+    [tr('石巨人'), 'pull', tr('用古老符文喚醒的石頭守衛。胸口的水晶不熄，它就不會停下來。'), '#9C9A8C'],
+    [tr('獨眼巨人'), 'core', tr('只有一隻大眼睛的牧羊人，抬手就能丟出巨石，但距離感不太好。'), '#D9A06A'],
+    [tr('米諾陶洛斯'), 'push', tr('牛頭人身的迷宮之主。來挑戰的人很多，走得出去的很少。'), '#9A5B3A'],
+    [tr('幽靈盔甲'), 'push', tr('裡面沒有人，卻還在城堡裡巡邏。騎士離開了，誓言留了下來。'), '#8FA0B5'],
+    [tr('石像鬼'), 'pull', tr('白天是屋頂上的雕像，太陽下山就張開翅膀。下雨天會兼差當排水口。'), '#8088A0'],
+    [tr('女巫'), 'core', tr('騎著掃帚、養著一鍋綠色魔藥。她說那只是湯，但沒人敢喝。'), '#7A4FA0'],
+    [tr('吸血鬼伯爵'), 'leg', tr('活了六百年的城堡主人，彬彬有禮，怕陽光也怕大蒜。別答應他的晚餐邀約。'), '#4A4058'],
+    [tr('鷹身女妖'), 'pull', tr('有著鳥翅膀的海風精靈，尖叫聲比暴風還響，最愛搶水手的午餐。'), '#C98A4A'],
+    [tr('骷髏海盜'), 'leg', tr('船沉了三百年，他還在找藏寶圖。其實地圖一直放在他的帽子裡。'), '#E8DFC8'],
+    [tr('美杜莎'), 'core', tr('頭髮是一群蛇，和她對看會變成石頭。挑戰她，要看著盾牌上的倒影。'), '#6FAE6A'],
+    [tr('克拉肯'), 'pull', tr('北方深海的巨大海怪，觸手比船桅還高。水手常把牠的背當成小島。'), '#B5486E'],
+    [tr('獅鷲'), 'push', tr('鷹的頭和翅膀、獅子的身體，專門看守山裡的黃金。只服從勇敢的人。'), '#D9A441'],
+    [tr('三頭犬'), 'leg', tr('看守冥界大門的狗，三個頭輪流睡覺。聽到音樂會一起打瞌睡。'), '#5A5468'],
+    [tr('鳳凰'), 'core', tr('燒成灰也能重生的火鳥。每次倒下，都會變得更明亮。'), '#F07A2E'],
+    [tr('遠古紅龍'), 'push', tr('睡在金山上的千年巨龍，一口氣就能融化城門。連巨人都不敢吵醒牠。'), '#C23A2E'],
+    // 未來都市
+    [tr('偵查無人機'), 'core', tr('整晚在巷子裡巡邏的飛行機器，看到人就開燈拍照，還會自己修圖。'), '#5B8DEF'],
+    [tr('暴走販賣機'), 'push', tr('被駭客改過程式的販賣機。投錢不給飲料，還會追著人跑。'), '#E0483E'],
+    [tr('機械鼠'), 'leg', tr('啃電線長大的機器老鼠，尾巴就是充電線。跑得快，電量也掉得快。'), '#8C98A8'],
+    [tr('鋼鐵警犬'), 'leg', tr('失控的警用機器犬，鼻子能分辨一萬種氣味。最討厭有人在巷子裡亂跑。'), '#3F6FB5'],
+    [tr('焊接機械臂'), 'push', tr('工廠關門十年了，它還在焊同一個零件。火花是它打招呼的方式。'), '#F0A52E'],
+    [tr('壓縮回收車'), 'core', tr('什麼都吃的回收車，會把垃圾壓成整齊的方塊。拜託你別站在它前面。'), '#4FA36A'],
+    [tr('電池蟲'), 'pull', tr('靠偷電過活的六腳蟲，吃飽會發綠光。千萬別用溼的手去碰。'), '#B6D336'],
+    [tr('巨鉗機甲'), 'pull', tr('拆樓用的重型機器人，兩隻大鉗子能夾彎鋼梁。自從聽說要被退役，脾氣就很差。'), '#E8B52E'],
+    [tr('病毒方塊'), 'core', tr('在網路裡不停複製的方塊。你刪掉一個，它就多出兩個。'), '#9B4DE0'],
+    [tr('全像歌姬'), 'pull', tr('只存在光裡的虛擬歌手。演唱會結束了，她的歌還在循環播放。'), '#4FD8E8'],
+    [tr('防火牆守衛'), 'push', tr('一面會走路、還著火的牆。沒有密碼就別想過去，猜錯三次會更生氣。'), '#F0653A'],
+    [tr('主機之眼'), 'leg', tr('盯著整座城市的巨大眼睛，每個螢幕都是它的視線。它從來不眨眼。'), '#3A4A7A'],
+    [tr('電光忍者'), 'leg', tr('穿著隱形裝甲的暗影刺客，光刀出鞘時才看得見他。動作快到留下殘影。'), '#454B70'],
+    [tr('光輪騎士'), 'core', tr('在高架軌道上飆車的騎士，沒有人看過頭盔底下的臉，因為底下是空的。'), '#E0407A'],
+    [tr('奈米蟲群'), 'push', tr('幾百萬隻小機器人聚成的怪物，打散了又會自己拼回來。'), '#58C9A0'],
+    [tr('雷射獵鷹'), 'pull', tr('守護軌道站的機械猛禽，翅膀一張就遮住半個天空。眼睛鎖定你，就不會放開。'), '#C9D2DC'],
+    [tr('仿生衛兵'), 'push', tr('和人類一模一樣的衛兵，只是不會累，也聽不懂笑話。'), '#DCE4EE'],
+    [tr('反重力球'), 'pull', tr('飄在空中的能量球，靠近它的東西都會浮起來，連你的壺鈴也一樣。'), '#6A5AE0'],
+    [tr('機械蜘蛛'), 'leg', tr('八隻鋼腳能爬上任何大樓，用雷射當蜘蛛絲。負責看守高塔的每一層。'), '#D0483A'],
+    [tr('零號核心'), 'core', tr('管理未來都市的人工智慧，自己打造了一具龍的身體。它算過所有結果，唯獨沒算到你會變強。'), '#2FB8D0']];
   const STG = MON.length;
+  // 三個世界：from 是第一隻在 MON 的位置，n 是隻數。日本打完一次就能躍遷，各世界的進度分開記
+  const WORLDS = [{ n: tr('百鬼日本'), from: 0, len: 36, d: tr('妖怪和鬼神出沒的古老島國') }, { n: tr('西方奇幻'), from: 36, len: 20, d: tr('騎士、女巫和巨龍的傳說大陸') }, { n: tr('未來都市'), from: 56, len: 20, d: tr('霓虹燈下，機器人失控的城市') }];
+  const worldOf = i => WORLDS.findIndex(w => i < w.from + w.len);
+  const BOSS = []; for (let k = 3; k < 36; k += 4) WORLDS.forEach(w => { if (k < w.len) BOSS.push(w.from + k); }); // 團隊首領每週輪替，三個世界穿插
   const ACH = [
     ['first', tr('第一步'), tr('完成第一組'), s => cnt(s).sets >= 1, 30], ['s1', tr('開張大吉'), tr('完成第一份課表'), s => cnt(s).sess >= 1, 50], ['s10', tr('十次了'), tr('完成 10 份課表'), s => cnt(s).sess >= 10, 150], ['s30', tr('老朋友'), tr('完成 30 份課表'), s => cnt(s).sess >= 30, 400],
     ['set100', tr('百組俱樂部'), tr('累積 100 組'), s => cnt(s).sets >= 100, 120], ['set500', tr('五百組傳說'), tr('累積 500 組'), s => cnt(s).sets >= 500, 500], ['c300', tr('心肺引擎'), tr('有氧累積 300 分鐘'), s => cnt(s).cardio >= 300, 150], ['c1000', tr('長路行者'), tr('有氧累積 1000 分鐘'), s => cnt(s).cardio >= 1000, 400],
     ['r10', tr('會休息的人'), tr('恢復打卡 10 次'), s => cnt(s).rest >= 10, 150], ['w4', tr('一個月不間斷'), tr('連續達標 4 週'), s => s.game.best >= 4, 300], ['w8', tr('完成一輪'), tr('連續達標 8 週'), s => s.game.best >= 8, 600], ['mini', tr('總比沒練好'), tr('完成 1 次迷你訓練'), s => s.sessions.some(x => x.done && x.mini), 60],
     ['book', tr('圖鑑學者'), tr('練過 12 種動作'), s => cnt(s).kinds >= 12, 200], ['b1', tr('走出竹林'), tr('擊敗鎌鼬'), s => stageTotal(s) > 3, 100], ['b3', tr('百鬼夜行'), tr('擊敗輪入道'), s => stageTotal(s) > 11, 300], ['b5', tr('古寺鎮魂'), tr('擊敗餓者髑髏'), s => stageTotal(s) > 19, 800],
-    ['b7', tr('深海歸來'), tr('擊敗海坊主'), s => stageTotal(s) > 27, 900], ['b9', tr('斬蛇英雄'), tr('擊敗八岐大蛇'), s => stageTotal(s) > 35, 1500], ['raid1', tr('並肩作戰'), tr('完成 1 次連線共鬥'), s => s.game.raids >= 1, 150], ['raid10', tr('最佳隊友'), tr('完成 10 次連線共鬥'), s => s.game.raids >= 10, 600]];
-  const stageTotal = s => (s.game.round - 1) * STG + s.game.stage;
+    ['b7', tr('深海歸來'), tr('擊敗海坊主'), s => stageTotal(s) > 27, 900], ['b9', tr('斬蛇英雄'), tr('擊敗八岐大蛇'), s => stageTotal(s) > 35, 1500], ['raid1', tr('並肩作戰'), tr('完成 1 次連線共鬥'), s => s.game.raids >= 1, 150], ['raid10', tr('最佳隊友'), tr('完成 10 次連線共鬥'), s => s.game.raids >= 10, 600],
+    ['w1', tr('屠龍勇者'), tr('擊敗遠古紅龍'), s => s.game.clear[1] > 0, 2000], ['w2', tr('重新開機'), tr('擊敗零號核心'), s => s.game.clear[2] > 0, 2000], ['w3', tr('穿越三界'), tr('打完三個世界'), s => s.game.clear.every(n => n > 0), 3000]];
+  const stageTotal = s => WORLDS.reduce((a, w, i) => a + s.game.clear[i] * w.len + s.game.at[i], 0); // 總共打倒幾隻，決定血量
+  const canWarp = s => s.game.clear.some(n => n > 0), seen = (s, i) => { const w = worldOf(i), k = i - WORLDS[w].from; return s.game.clear[w] > 0 || ((w === 0 || canWarp(s)) && k <= s.game.at[w]); };
+  function warp(s, w) { const g = s.game; if (!WORLDS[w] || !canWarp(s) || w === g.world) return false; g.world = w; g.hp = null; ensure(s); return true; }
 
   function cnt(s) {
     let sets = 0, sess = 0; const kinds = new Set();
@@ -89,7 +139,7 @@
   const wkey = k => addD(k, -((parse(k).getDay() + 6) % 7)); // 該週週一
   const diff = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
 
-  const freshGame = () => ({ lv: 1, xp: 0, gold: 60, stone: 3, essence: 0, energy: 3, snack: 0, tp: 0, stage: 0, round: 1, hp: null, shield: null,
+  const freshGame = () => ({ lv: 1, xp: 0, gold: 60, stone: 3, essence: 0, energy: 3, snack: 0, tp: 0, world: 0, at: [0, 0, 0], clear: [0, 0, 0], hp: null, shield: null,
     gear: Object.fromEntries(Object.keys(GEAR).map(k => [k, { lv: 0, rar: 0, gem: null }])), gems: { push: [0, 0, 0, 0, 0], pull: [0, 0, 0, 0, 0], leg: [0, 0, 0, 0, 0], core: [0, 0, 0, 0, 0] },
     tal: Object.fromEntries(Object.keys(TAL).map(k => [k, 0])), pets: {}, pet: null, ach: {}, streak: 0, best: 0, guard: 1, wk: null, wkDone: false, wkChest: false, daily: null, kills: 0, raids: 0, raidDay: null });
 
@@ -177,7 +227,7 @@
 
   // ---- 戰鬥 ----
   function monster(s) {
-    const g = s.game, i = g.stage, T = stageTotal(s), boss = i % 4 === 3, [n, weak, lore, color] = MON[i];
+    const g = s.game, i = WORLDS[g.world].from + g.at[g.world], T = stageTotal(s), boss = i % 4 === 3, [n, weak, lore, color] = MON[i];
     const hp = Math.round((boss ? 1.6 : 1) * (190 + 150 * T + 24 * T * T));
     return { i, n, weak, lore, color, boss, hp, shield: boss ? Math.round(hp * .25) : 0, region: REG[Math.floor(i / 4)] };
   }
@@ -197,7 +247,7 @@
     if (g.hp <= 0) {
       res.dead = true; res.mon = m; g.kills++;
       res.loot = gain(s, { gold: m.boss ? 90 : 35, stone: m.boss ? 5 : 2, essence: m.boss ? 3 : 0, snack: 1, xp: m.boss ? 40 : 15, gem: m.weak, gemN: m.boss ? 2 : 1 });
-      g.stage++; if (g.stage >= STG) { g.stage = 0; g.round++; res.round = true; } g.hp = null; ensure(s);
+      const w = g.world; if (++g.at[w] >= WORLDS[w].len) { g.at[w] = 0; g.clear[w]++; res.clear = g.clear[w]; } g.hp = null; ensure(s);
     }
     return res;
   }
@@ -225,5 +275,5 @@
   const achState = s => ACH.map(([id, n, d, ok, gold]) => ({ id, n, d, gold, ok: !!ok(s), got: !!s.game.ach[id] }));
   function claimAch(s, id) { const a = achState(s).find(a => a.id === id); if (!a || !a.ok || a.got) return null; s.game.ach[id] = 1; return gain(s, { gold: a.gold, stone: 2 }); }
 
-  window.Game = { STG, raidPower, raidHit, raidReward, CAP, RAR, GEAR, GEMS, TAL, PETS, SKILLS, REG, MON, MAXLV, cnt, dkey, parse, addD, wkey, diff, freshGame, xpNeed, stats, gain, onSet, onSession, onCardio, onRest, weekInfo, weekGoal, tick, checkWeek, chestContent, openChest, daily, claimDaily, monster, ensure, element, attack, gearCap, upCost, rarCost, upgrade, promote, FORGE, forge, socket, unsocket, merge, talent, resetTal, petCost, feed, unlocks, achState, claimAch, stageTotal };
+  window.Game = { STG, WORLDS, BOSS, worldOf, canWarp, seen, warp, raidPower, raidHit, raidReward, CAP, RAR, GEAR, GEMS, TAL, PETS, SKILLS, REG, MON, MAXLV, cnt, dkey, parse, addD, wkey, diff, freshGame, xpNeed, stats, gain, onSet, onSession, onCardio, onRest, weekInfo, weekGoal, tick, checkWeek, chestContent, openChest, daily, claimDaily, monster, ensure, element, attack, gearCap, upCost, rarCost, upgrade, promote, FORGE, forge, socket, unsocket, merge, talent, resetTal, petCost, feed, unlocks, achState, claimAch, stageTotal };
 })();

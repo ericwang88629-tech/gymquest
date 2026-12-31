@@ -10,7 +10,7 @@
     pixel: ['精緻像素', 'detailed 32-bit pixel art, limited palette, crisp pixels, retro RPG battle sprite', ['清楚的像素顆粒', '限定色盤', '懷舊感']],
     water: ['水彩繪本', 'storybook watercolor and ink illustration, textured paper pigment, warm and whimsical', ['水彩暈染', '墨線', '溫暖']],
     clay: ['3D 黏土', 'cute 3D clay render, soft studio lighting, handmade plasticine texture', ['圓潤立體', '手捏質感', '柔和打光']]
-  };  const MON = [ // 日本妖怪，順序和 game.js 一致
+  };  const MON = [ // 順序和 game.js 一致，先是日本妖怪
     'karakasa-kozo, an old oil-paper umbrella yokai standing closed on a single human leg with a wooden geta sandal, one huge eye, long red tongue, two thin arms',
     'chochin-obake, a glowing old paper lantern yokai whose torn side is a wide mouth with a long tongue, two big eyes, small blue spirit flames around it',
     'bake-danuki, a chubby Japanese raccoon dog yokai with a green leaf on its head, round pale belly, holding a white sake bottle',
@@ -46,8 +46,51 @@
     'karasu-tengu, a crow-headed tengu warrior with black wings, yellow beak, small black tokin cap, cream robe with purple sash, holding a ringed shakujo staff',
     'dai-tengu, a majestic great tengu with red face and very long nose, white hair and beard, brown feathered wings, white mountain-ascetic robe, holding a green feather fan',
     'kyubi no kitsune, a regal golden nine-tailed fox yokai with all nine tails fanned out behind it, red forehead mark, red ear tips, jade magatama necklace',
-    'yamata no orochi, a colossal green eight-headed eight-tailed serpent dragon, one large central head and seven smaller heads on long necks, red eyes, golden crest'];
-  const BG = ['misty Japanese bamboo forest at dusk with a large pale moon', 'quiet Japanese pond with lily pads, a weeping willow and a red torii gate, misty hills', 'old stone path lined with red torii gates and lanterns at purple sunset', 'snowy Japanese village below Mount Fuji with pine trees', 'abandoned Japanese temple with a pagoda and stone lanterns under a violet night sky, blue spirit flames', 'Heian-era Japanese city rooftops with rows of glowing lanterns under a huge full moon', 'underwater Japanese dragon palace with teal roofs, red pillars, corals and light rays', 'Japanese hell landscape with needle mountains, rivers of lava and a dark red torii', 'heavenly realm above the clouds with a great red torii, golden sun rays and floating pagodas'];
+    'yamata no orochi, a colossal green eight-headed eight-tailed serpent dragon, one large central head and seven smaller heads on long necks, red eyes, golden crest',
+    // 西方奇幻
+    'goblin, a small green-skinned goblin thief with huge pointed ears, leather tunic, short sword and a sack of coins',
+    'mimic, a wooden treasure chest monster with angry eyes on the lid, rows of sharp teeth and a long red tongue, gold coins around it',
+    'treant, an old walking tree with a sleepy face in its trunk, mossy moustache, leafy crown with red apples, branch arms',
+    'werewolf, a grey muscular werewolf with golden eyes, long claws and torn blue trousers',
+    'bridge troll, a big teal-skinned troll with a huge nose, two lower tusks, dark tuft of hair, holding a spiked wooden club',
+    'stone golem, a giant made of mossy boulders with a glowing cyan crystal in its chest and glowing eyes',
+    'cyclops, a giant with one large blue eye and a single horn, simple hide tunic, holding a boulder',
+    'minotaur, a muscular bull-headed giant with golden nose ring, golden bracers and a huge double-bladed axe',
+    'haunted armour, an empty suit of knight armour with glowing teal eyes inside the helmet, red plume, sword and red shield',
+    'gargoyle, a grey stone gargoyle with bat wings and horns crouching on a pedestal, glowing orange eyes',
+    'witch, a sly green-skinned witch with a big purple hat, orange hair, purple robe, magic broom and a bubbling green cauldron',
+    'vampire count, an elegant pale vampire nobleman with slicked black hair, high red collar, black cape and a glass of tomato juice',
+    'harpy, a woman with golden brown bird wings and talons, dark purple hair, teal feather collar, modest',
+    'skeleton pirate, a skeleton pirate captain with tricorn hat, eye patch, blue coat, hook hand, wooden leg and cutlass, not gory',
+    'medusa, a gorgon with living green snakes for hair, pale green skin, white Greek dress with golden belt and a green snake tail',
+    'kraken, a colossal pink-red octopus-like sea monster with huge yellow eyes and curling tentacles rising from waves beside a tiny ship',
+    'griffin, a proud griffin with white eagle head and wings, golden lion body and golden talons',
+    'cerberus, a dark three-headed guard dog with glowing eyes, spiked red collar and small flames at its feet',
+    'phoenix, a radiant orange and gold firebird with wings spread, flame crest and peacock-like tail feathers',
+    'ancient red dragon, a mighty red dragon with ivory horns, golden belly scales, wide wings and fire in its mouth',
+    // 未來都市
+    'scout drone, a round blue flying surveillance drone with one glowing red lens, two propellers and a scanning light beam',
+    'rogue vending machine, a red vending machine robot with angry pixel eyes on its screen, metal claw arms and teeth in its slot',
+    'robot rat, a chrome robot rat with glowing yellow eyes, pink ring-light ears and a charging cable tail',
+    'steel police dog, a blue armoured robot police dog with pointed ears, glowing red eyes, siren lights and a star badge',
+    'welding robot arm, an orange industrial robot arm with one glowing red eye and a sparking welding tip',
+    'compactor truck, a green recycling truck monster with a giant toothed crusher mouth and headlight eyes',
+    'battery bug, a six-legged robot beetle whose body is a glowing green battery, big green eyes, sparking antennae',
+    'giant claw mech, a massive yellow demolition mech on tank tracks with two huge steel pincers and exhaust pipes',
+    'computer virus cube, a purple glitching cube monster with a pixel face and flying pink and cyan pixels',
+    'hologram singer, a translucent virtual pop idol with long pink twin tails, headphones and microphone, cyan holographic light, modest stage dress',
+    'firewall guard, a walking orange brick wall robot on fire with glowing yellow eyes and a padlock shield',
+    'mainframe eye, a giant mechanical red eyeball in a dark blue armoured ring with server racks and cables',
+    'cyber ninja, a dark armoured ninja with glowing cyan lines, red scarf and headband, glowing energy katana and a throwing star',
+    'light-wheel rider, a rider in black suit and pink helmet on a glowing pink futuristic motorcycle',
+    'nanobot swarm, thousands of tiny green beetle-like nanobots forming a big grinning face with glowing red eyes',
+    'laser hawk, a silver mechanical hawk with blue crest, wide metal wings with laser emitters and glowing red eyes',
+    'android guard, a white humanoid robot guard with a dark visor, blue lights and a glowing energy baton',
+    'anti-gravity orb, a purple floating energy sphere with a mischievous face, a golden orbital ring and floating debris',
+    'mechanical spider, a red eight-legged robot spider with steel legs and several glowing orange eyes',
+    'Core Zero, a colossal teal cybernetic dragon, the city\'s artificial intelligence, with glowing magenta eyes and a magenta reactor in its chest'];
+  const BG = ['misty Japanese bamboo forest at dusk with a large pale moon', 'quiet Japanese pond with lily pads, a weeping willow and a red torii gate, misty hills', 'old stone path lined with red torii gates and lanterns at purple sunset', 'snowy Japanese village below Mount Fuji with pine trees', 'abandoned Japanese temple with a pagoda and stone lanterns under a violet night sky, blue spirit flames', 'Heian-era Japanese city rooftops with rows of glowing lanterns under a huge full moon', 'underwater Japanese dragon palace with teal roofs, red pillars, corals and light rays', 'Japanese hell landscape with needle mountains, rivers of lava and a dark red torii', 'heavenly realm above the clouds with a great red torii, golden sun rays and floating pagodas',
+    'enchanted European forest at dusk with tall pines, red mushrooms and fireflies', 'ancient stone labyrinth with a Greek temple gate under a bright sky', 'gothic castle on a hill under a huge moon with bats and gravestones', 'sunny bay with a shipwreck on the beach, rocky cliffs and a lighthouse', 'volcanic mountain peaks at sunset with piles of dragon gold', 'neon-lit alley in a futuristic city at night with glowing signs and wet ground', 'abandoned robot factory with chimneys, a crane and a conveyor belt at sunset', 'futuristic data center with rows of glowing servers and a holographic globe', 'orbital sky station above the clouds with a glass city, a sky train and a ringed planet', 'towering futuristic skyscraper core with a glowing magenta reactor, violet sky and flying cars'];
   const PET = { mouse: 'tiny brown mouse lifting a dumbbell', cat: 'orange cat with a kettlebell', snake: 'friendly green snake coiled like a battle rope', panda: 'calm panda in a yoga pose with bamboo' };
   // 主角 6 種造型：0 便服，1–5 對應最高的裝備階級
   const LOOK = ['teal training shirt, dark training trousers and hand wraps, no armour', 'simple grey iron gloves, belt and boots with a short grey cape', 'well-made green armour pieces, gloves, boots and a green cape', 'fine blue armour with a horned helmet and blue cape', 'epic purple armour with a horned helmet, glowing gems and purple cape', 'legendary golden armour with a horned helmet, radiant gems and golden cape'];
@@ -56,7 +99,7 @@
     const [t, k] = slot.split('-');
     if (t === 'hero') return `The player's hero in a mobile fitness RPG. ${who ? `Appearance requested by the user (may be in Chinese): ${who}` : 'Appearance: an athletic young adventurer with short dark hair and a red headband'}. Outfit: ${LOOK[k]}. Single character, full body, centered, confident battle-ready stance, facing slightly right, friendly for all ages, transparent background, no text, no frame, no ground. Style: ${st}.`;
     if (t === 'jp') return `${BG[k]}. Wide empty battle background for a mobile game, ground plane in the lower third, no characters, no text. Style: ${st}.`;
-    return `${t === 'yo' ? 'Game enemy, a yokai from Japanese folklore: ' + MON[k] : 'Small companion pet: ' + PET[k]}. Single character, full body, centered, facing slightly left, friendly for all ages, transparent background, no text, no frame, no ground. Style: ${st}.`;
+    return `${t === 'yo' ? `Game enemy, ${k < 36 ? 'a yokai from Japanese folklore' : k < 56 ? 'a creature from western fantasy and myth' : 'a rogue machine from a futuristic neon city'}: ` + MON[k] : 'Small companion pet: ' + PET[k]}. Single character, full body, centered, facing slightly left, friendly for all ages, transparent background, no text, no frame, no ground. Style: ${st}.`;
   }
   // ---- 圖片存放（IndexedDB） ----
   const urls = {}, blobs = {}; let dbp;
@@ -138,7 +181,7 @@
   }
   // ---- 和 AI 討論畫風：只回文字，不畫圖 ----
   const SCHEMA = { type: 'object', properties: { reply: { type: 'string' }, name: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, brief: { type: 'string' }, ask: { type: 'array', items: { type: 'string' } } }, required: ['reply', 'name', 'points', 'brief', 'ask'] };
-  const RULE = `You are an art director helping the owner of a mobile fitness RPG decide the art style for the hero, monsters, pets and battle backgrounds. The monsters are 36 yokai from Japanese folklore (kappa, tengu, oni, yuki-onna and so on) and the backgrounds are Japanese landscapes. You only discuss; you never draw. Read the conversation and update the style.
+  const RULE = `You are an art director helping the owner of a mobile fitness RPG decide the art style for the hero, monsters, pets and battle backgrounds. The game has three worlds that share one art style: 36 yokai from Japanese folklore in Japanese landscapes, 20 western fantasy creatures (goblin, werewolf, griffin, dragon) in castles and forests, and 20 rogue machines in a futuristic neon city. You only discuss; you never draw. Read the conversation and update the style.
 Return JSON: reply = Traditional Chinese (Taiwan), at most 3 short sentences, say what you changed in the style, and ask one question if something important is still unclear; name = Traditional Chinese style name, at most 8 characters; points = 3 to 5 Traditional Chinese phrases, each at most 12 characters, describing line, colour, light, texture, mood; brief = English art direction for an image model, at most 80 words, only about style, never about a specific character; ask = 2 or 3 short Traditional Chinese replies the user may want to tap next.
 Keep everything the user already agreed to unless they change it. If they name an artist, studio or game, translate it into general visual traits and do not put the name in brief. Keep it friendly for all ages. If a picture is attached, it is the latest test drawing in the current style; use it to understand the feedback.`;
   function findText(o) { let s = ''; const go = v => { if (!v || typeof v !== 'object') return; if (v.type === 'thought') return; if (v.type === 'text' && typeof v.text === 'string') { s += v.text; return; } for (const k in v) go(v[k]); }; go(o && o.steps || o); return s; }

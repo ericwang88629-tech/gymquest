@@ -224,7 +224,8 @@
   const zone = () => clamp(.24 * (1 + G.stats(S).zone), .1, .6);
   function vFight() {
     G.ensure(S); const g = S.game, m = G.monster(S), st = G.stats(S), wk = G.element(S, today()).has(m.weak), z = zone() * 100;
-    return `<div class="row sp"><h1>${m.region}</h1><span class="tag">${tr('第 {0} 輪 · {1}/{2}', g.round, m.i + 1, G.STG)}</span></div>
+    const w = G.WORLDS[g.world], k = m.i - w.from + 1, n = g.clear[g.world];
+    return `<div class="row sp"><div><p class="sub">${w.n}</p><h1>${m.region}</h1></div><span class="tag">${n ? tr('第 {0} 輪 · {1}/{2}', n + 1, k, w.len) : `${k}/${w.len}`}</span></div>
       <div class="arena">${Art.scene(Math.floor(m.i / 4))}<div class="hud"><div class="row sp"><b>${m.boss ? tr('首領　{0}', m.n) : m.n}</b><span class="num b sm">${Math.ceil(g.hp)} / ${m.hp}</span></div><div class="bar hp mt6"><i style="width:${g.hp / m.hp * 100}%"></i></div>${m.shield ? `<div class="bar mt6"><i style="width:${g.shield / m.shield * 100}%;background:#3C7FC0"></i></div>` : ''}</div><div class="stg"><div class="row" style="align-items:flex-end;gap:0">${Art.hero(g)}${g.pet ? Art.pet(g.pet) : ''}</div>${Art.mon(m)}</div></div>
       <p class="mt sm">${tr('弱點：')}<b>${GROUPS[m.weak]}</b>${tr('。{0}{1}', wk ? `<b class="teal">${tr('你最近練過，傷害提高。')}</b>` : tr('最近 2 天練過{0}的動作，傷害會提高。', GROUPS[m.weak]), m.shield && g.shield > 0 ? tr(' 護盾會吸收一半傷害，「破甲」可以直接打碎。') : '')}</p>
       ${S.set.auto ? '' : `<div class="aim" aria-hidden="true"><div class="z" style="left:${50 - z / 2}%;width:${z}%"></div><div class="n"></div></div>${g.lv < 5 ? `<p class="sub mt6">${tr('指針在黃色區間時出招會爆擊。')}</p>` : ''}`}
@@ -232,15 +233,25 @@
       <div class="sk">${Object.entries(G.SKILLS).map(([k, s]) => g.lv < s.lv ? `<button class="btn" disabled>${ic('lock', 's')} ${s.n}<small>${tr('等級 {0} 解鎖', s.lv)}</small></button>` : `<button class="btn ${k === 'hit' ? 'r' : ''}" data-a="atk" data-k="${k}" ${g.energy < s.c ? 'disabled' : ''}>${tr('{0}　{1} 鬥氣', s.n, s.c)}<small>${s.d}</small></button>`).join('')}</div>
       ${g.energy < 1 ? `<div class="hint">${tr('鬥氣用完了。做一組重訓得 1 點，有氧每 5 分鐘 1 點，恢復打卡 2 點。')}</div>` : ''}
       <button class="btn w mt" data-a="tab" data-v="raid">${tr('和朋友連線共鬥')}</button>
-      ${fold('dex', tr('妖怪圖鑑'), () => `<div class="map">${G.MON.map((q, i) => { const seen = g.round > 1 || i <= g.stage; return `<button data-a="yo" data-i="${i}" ${seen ? '' : 'disabled'} class="${i < g.stage ? 'x' : i === g.stage ? 'now' : seen ? '' : 'lk'}">${Art.mon({ i, n: q[0], color: q[3] })}<br>${seen ? q[0] : tr('未知')}</button>`; }).join('')}</div>${ZH ? `<button class="btn w s mt" data-a="ai">${tr('AI 畫風工坊')}</button>` : ''}`, { v: `${g.round > 1 ? G.STG : Math.min(G.STG, g.stage + 1)}/${G.STG}`, c: 'mt' })}`;
+      ${G.canWarp(S) ? `<div class="stack mt">${nav('data-a="warp"', tr('躍遷到其他世界'), w.n)}</div>` : ''}
+      ${fold('dex', tr('怪物圖鑑'), () => `${dexBody()}${ZH ? `<button class="btn w s mt" data-a="ai">${tr('AI 畫風工坊')}</button>` : ''}`, { v: `${G.MON.filter((_, i) => G.seen(S, i)).length}/${G.STG}`, c: 'mt' })}`;
   }
+  let dexW = -1; // 圖鑑目前看的世界，-1 是跟著冒險走
+  function dexBody() {
+    const g = S.game, v = dexW < 0 ? g.world : dexW, w = G.WORLDS[v], now = v === g.world ? w.from + g.at[v] : -1;
+    return `<div class="chips line">${G.WORLDS.map((x, i) => `<button class="chip" data-a="dexw" data-v="${i}" aria-pressed="${i === v}">${x.n}</button>`).join('')}</div>${v && !G.canWarp(S) ? `<p class="sub mt">${tr('打倒八岐大蛇後，傳送門就會打開。')}</p>` : ''}
+      <div class="map">${G.MON.slice(w.from, w.from + w.len).map((q, k) => { const i = w.from + k, seen = G.seen(S, i); return `<button data-a="yo" data-i="${i}" ${seen ? '' : 'disabled'} class="${i === now ? 'now' : k < g.at[v] ? 'x' : seen ? '' : 'lk'}">${Art.mon({ i, n: seen ? q[0] : tr('未知'), color: q[3] })}<br>${seen ? q[0] : tr('未知')}</button>`; }).join('')}</div>`;
+  }
+  // 世界卡片：傳送門打開時和「躍遷」面板共用
+  const warpHtml = () => `<div class="wds">${G.WORLDS.map((w, i) => { const here = i === S.game.world, at = S.game.at[i], n = S.game.clear[i]; return `<button data-a="wgo" data-v="${i}" ${here ? 'disabled' : ''}><span class="wp">${Art.scene(w.from / 4)}${Art.mon({ i: w.from + w.len - 1, n: '', color: G.MON[w.from + w.len - 1][3] })}</span><span class="wt"><b>${w.n}</b>${here ? `<span class="tag">${tr('現在在這裡')}</span>` : ''}<br><span class="sub">${w.d}</span><br><span class="sub num">${at}/${w.len}${n ? ` · ${tr('打完 {0} 次', n)}` : ''}</span></span></button>`; }).join('')}</div>`;
+  const warpSheet = () => sheet(tr('躍遷'), `<p>${tr('選一個世界。每個世界的進度都會保留，隨時可以再換。')}</p>${warpHtml()}`);
   let atkN = 0, cool = 0;
   function atk(k) {
     if (Date.now() < cool) return; cool = Date.now() + 260;
     const t = S.set.auto ? (++atkN % 3 === 0 ? 1 : 0) : Math.abs(aim.v - .5) <= zone() / 2 ? 1 : 0, r = G.attack(S, k, t, today()); if (!r) return;
     buzz(r.crit ? [30, 30, 60] : 20); beep(r.crit ? 520 : 300, .12); after();
     if (r.dead) {
-      render(1); return sheet(tr('擊敗{0}', r.mon.n), `<div style="text-align:center;padding-top:14px"><div style="opacity:.5">${Art.mon(r.mon)}</div></div><div class="hint">${lootHtml(sum(r.loot))}</div>${r.loot.up ? `<p class="mt b red">${tr('升到等級 {0}', S.game.lv)}</p>` : ''}<p class="mt">${r.round ? tr('全部打完了。第 {0} 輪的怪物會更強。', S.game.round) : r.mon.boss ? tr('首領掉落精華，可以替裝備升階，提高強化上限。') : tr('下一隻：{0}', G.monster(S).n)}</p><button class="btn r w mt" data-a="close">${tr('繼續')}</button><button class="btn w mt" data-a="togear">${tr('去強化裝備')}</button>`);
+      render(1); return sheet(tr('擊敗{0}', r.mon.n), `<div style="text-align:center;padding-top:14px"><div style="opacity:.5">${Art.mon(r.mon)}</div></div><div class="hint">${lootHtml(sum(r.loot))}</div>${r.loot.up ? `<p class="mt b red">${tr('升到等級 {0}', S.game.lv)}</p>` : ''}<p class="mt">${r.clear ? `<b>${tr('傳送門打開了！')}</b><br>${tr('{0}的怪物都被你打倒了，接下來想去哪個世界？', G.WORLDS[S.game.world].n)}</p>${warpHtml()}<p class="sub mt">${tr('留在這裡也可以，怪物會變得更強。')}` : r.mon.boss ? tr('首領掉落精華，可以替裝備升階，提高強化上限。') : tr('下一隻：{0}', G.monster(S).n)}</p>${r.clear ? `<button class="btn w mt" data-a="close">${tr('留在這裡')}</button>` : `<button class="btn r w mt" data-a="close">${tr('繼續')}</button><button class="btn w mt" data-a="togear">${tr('去強化裝備')}</button>`}`);
     }
     render(1); const mo = $('.arena .mon'), ar = $('.arena'); if (mo) { mo.classList.add('hit'); const d = document.createElement('div'); d.className = 'pop'; d.textContent = r.crit ? tr('爆擊 {0}', r.dmg) : r.dmg; ar.append(d); setTimeout(() => d.remove(), 850); } if (r.broke) toast(tr('護盾碎了'));
   }
@@ -385,7 +396,7 @@
   const raidPhase = () => { const r = Online.room; return r && r.view ? r.view.phase : ''; };
   const meCard = () => ({ name: S.profile.name || tr('勇者'), lv: S.game.lv, streak: S.game.streak, hit: G.raidPower(S), gear: Object.fromEntries(Object.entries(S.game.gear).map(([k, e]) => [k, e.lv ? e.rar : -1])) });
   const heroOf = p => Art.hero({ gear: Object.fromEntries(Object.entries(p.gear).map(([k, v]) => [k, { lv: v < 0 ? 0 : 1, rar: Math.max(0, v) }])) }, 1);
-  const raidBoss = () => ((Math.floor(G.diff('2026-12-28', S.game.wk || today()) / 7) % (G.STG / 4) + G.STG / 4) % (G.STG / 4)) * 4 + 3;
+  const raidBoss = () => { const n = G.BOSS.length; return G.BOSS[(Math.floor(G.diff('2026-12-28', S.game.wk || today()) / 7) % n + n) % n]; };
   const plist = (v, me) => { const sum = Math.max(1, v.players.reduce((a, p) => a + p.dmg, 0)); return v.players.map(p => `<div class="pl">${heroOf(p)}<div class="g1"><b>${esc(p.name)}${p.id === me ? tr('（你）') : ''}</b> <span class="sub">${tr('等級 {0}・連續 {1} 週', p.lv, p.streak)}</span>${v.phase === 'lobby' ? '' : `<div class="bar mt6"><i style="width:${p.dmg / sum * 100}%"></i></div>`}</div>${v.phase === 'lobby' ? '' : `<b class="num">${p.dmg}</b>`}</div>`).join(''); };
   function vRaid() {
     const r = Online.room, v = r && r.view, bi = v && v.boss ? v.boss.i : raidBoss(), q = G.MON[bi], top = `<div class="row sp"><h1>${tr('連線共鬥')}</h1><button class="btn s" data-a="${r ? 'rleave' : 'tab'}" data-v="fight">${r ? tr('離開房間') : tr('返回')}</button></div>`;
@@ -438,8 +449,9 @@
   let st = AIArt.getStyle();
   const putSt = o => { st = { ...st, ...o }; AIArt.setStyle(st); };
   const USD = n => (n * AIArt.PRICE).toFixed(2), tried = () => !!st.brief && st.tried === st.brief && !!AIArt.url('sample');
-  const HERO = [0, 1, 2, 3, 4, 5].map(k => 'hero-' + k), SCOPE = [['one', '目前這隻妖怪'], ['reg', '目前區域'], ['bg', '全部場景'], ['me', '主角目前造型'], ['hero', '主角全部造型'], ['pet', '全部夥伴'], ['all', '全部']];
-  function wsSlots() { const i = S.game.stage, r = Math.floor(i / 4), reg = ['jp-' + r, ...[0, 1, 2, 3].map(k => 'yo-' + (r * 4 + k))]; return { one: ['yo-' + i], reg, bg: AIArt.LIST.filter(k => k.startsWith('jp')), me: ['hero-' + Art.look(S.game)], hero: HERO, pet: AIArt.LIST.filter(k => k.startsWith('pet')), all: [...new Set([...reg, 'hero-' + Art.look(S.game), ...AIArt.LIST])] }[ws.scope]; }
+  const HERO = [0, 1, 2, 3, 4, 5].map(k => 'hero-' + k), SCOPE = [['one', '目前這隻怪物'], ['reg', '目前區域'], ['bg', '這個世界的場景'], ['me', '主角目前造型'], ['hero', '主角全部造型'], ['pet', '全部夥伴'], ['all', '這個世界全部']];
+  const nowI = () => G.WORLDS[S.game.world].from + S.game.at[S.game.world], inW = k => { const [t, n] = k.split('-'), j = t === 'yo' ? +n : t === 'jp' ? n * 4 : -1; return j < 0 || G.worldOf(j) === S.game.world; }; // 一次只畫目前世界的怪物和場景，免得一口氣花太多錢
+  function wsSlots() { const i = nowI(), r = Math.floor(i / 4), reg = ['jp-' + r, ...[0, 1, 2, 3].map(k => 'yo-' + (r * 4 + k))]; return { one: ['yo-' + i], reg, bg: AIArt.LIST.filter(k => k.startsWith('jp') && inW(k)), me: ['hero-' + Art.look(S.game)], hero: HERO, pet: AIArt.LIST.filter(k => k.startsWith('pet')), all: [...new Set([...reg, 'hero-' + Art.look(S.game), ...AIArt.LIST.filter(inW)])] }[ws.scope]; }
   const wsTodo = () => wsSlots().filter(k => !AIArt.done(k, st)), wsPay = l => l.filter(k => k !== st.slot); // 試畫過的那張直接沿用，不重複收費
   function picOf(slot) { const [k, i] = slot.split('-'); return k === 'yo' ? Art.mon({ i: +i, n: G.MON[i][0], color: G.MON[i][3] }) : k === 'jp' ? Art.scene(+i) : k === 'hero' ? Art.hero({ gear: Object.fromEntries(Object.keys(S.game.gear).map(g => [g, { lv: +i ? 1 : 0, rar: Math.max(0, i - 1) }])) }) : Art.pet(i); }
   const nameOf = slot => { const [k, i] = slot.split('-'); return k === 'yo' ? G.MON[i][0] : k === 'jp' ? `${G.REG[i]}場景` : k === 'hero' ? (+i ? `主角 ${G.RAR[i - 1]}裝` : '主角 便服') : G.PETS[i].n; };
@@ -447,7 +459,7 @@
   function aiSheet() {
     const key = AIArt.getKey(), dis = ws.busy ? 'disabled' : '', off = ws.busy || !key ? 'disabled' : '', dr = AIArt.drafts(), all = wsSlots(), todo = wsTodo(), n = wsPay(todo).length, had = all.length - todo.length, full = wsPay(all).length, el = $('#sheet').firstElementChild, y = $('#wsm') ? el.scrollTop : 0;
     if (ws.pick && !dr.includes(ws.pick)) ws.pick = '';
-    const slot0 = 'yo-' + S.game.stage;
+    const slot0 = 'yo-' + nowI();
     sheet('AI 畫風工坊', `<p>先跟 AI 說你想要的畫風，試畫滿意了再畫其他張。<b>按「套用」之前，遊戲裡的圖都不會變。</b></p>
       ${key ? `<div class="row sp hint"><span>金鑰已儲存（結尾 ${esc(key.slice(-4))}）</span><button class="btn s" data-a="wskd" ${dis}>移除</button></div>` : `<label class="f">Gemini API 金鑰<input id="wsk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="貼上金鑰"></label><button class="btn p w mt" data-a="wsks">儲存金鑰</button><p class="sub mt">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> 建立。畫圖需要開啟付費，請先設定消費上限。</p>`}
       <h2 class="sec">1. 說說你要的畫風</h2>
@@ -467,7 +479,7 @@
         ${ws.pick ? `<div class="card">${cmp(ws.pick, 'new:' + ws.pick, '新圖')}<textarea class="mt" rows="2" maxlength="300" data-w="fix" aria-label="這張想改什麼" placeholder="這張想改什麼？例如：眼睛小一點">${esc(ws.fix)}</textarea><button class="btn w mt6" data-a="wsfix" ${off}>照這樣改這張（約 ${USD(1)} 美元）</button><div class="row mt6"><button class="btn w s" data-a="wsone" ${dis}>只套用這張</button><button class="btn w s" data-a="wsdel" ${dis}>不要這張</button></div></div>` : ''}
         <button class="btn r w mt" data-a="wsok" ${dis}>全部套用到遊戲</button><button class="lnk" data-a="wsno" ${dis}>${ws.sure === 'no' ? `確定丟掉 ${dr.length} 張？再按一次` : '全部不要'}</button>` : ''}
       ${AIArt.count() ? `<div><button class="lnk" data-a="wsr" ${dis}>${ws.sure === 'r' ? 'AI 圖會刪除，再按一次確定' : '全部換回內建畫風'}</button></div>` : ''}
-      ${AIArt.old() ? `<div class="hint">怪物已換成日本妖怪，之前的 ${AIArt.old()} 張 AI 圖畫的是舊怪物，不會再顯示。<br><button class="lnk" data-a="wsold" ${dis}>${ws.sure === 'old' ? '會永久刪除，再按一次確定' : '刪除舊圖，釋放空間'}</button></div>` : ''}
+      ${AIArt.old() ? `<div class="hint">怪物已經換過設定，之前的 ${AIArt.old()} 張 AI 圖畫的是舊怪物，不會再顯示。<br><button class="lnk" data-a="wsold" ${dis}>${ws.sure === 'old' ? '會永久刪除，再按一次確定' : '刪除舊圖，釋放空間'}</button></div>` : ''}
       <p class="sub mt">會送給 Google 的是你在這裡打的字、角色描述和試畫圖，不含身體資料和訓練紀錄。金鑰、對話和圖片只存在這支手機，不會放進備份。</p><p class="sub mt6">動作圖解不交給 AI 畫，避免姿勢畫錯誤導訓練。連線共鬥時，隊友看到的你還是內建造型。</p>
       <div class="wsb" id="wsm" role="status" ${ws.msg ? '' : 'hidden style="display:none"'}><span>${esc(ws.msg)}</span>${ws.busy ? '<button class="btn s" data-a="wsx">停止</button>' : ''}</div>`);
     el.scrollTop = y; const lg = $('.log'); if (lg && ws.jump) { ws.jump = 0; lg.lastElementChild.scrollIntoView({ block: 'center' }); }
@@ -484,7 +496,7 @@
     const old = st; ws.txt = ''; ws.jump = 1; putSt({ msgs: [...st.msgs, { me: 1, t: t.slice(0, 400) }], ask: [] });
     wsJob('AI 正在想…', async sig => { try { const r = await patient(sig, 'AI 正在想…', () => AIArt.talk(st, sig)); putSt({ name: r.name || st.name, brief: r.brief, points: r.points, ask: r.ask, msgs: [...st.msgs, { me: 0, t: r.reply }] }); ws.jump = 1; } catch (e) { putSt({ msgs: old.msgs, ask: old.ask }); ws.txt = t; throw e; } });
   }
-  const wsTry = () => { const slot = 'yo-' + S.game.stage, brief = st.brief; wsJob('正在試畫…', async signal => { const b = await patient(signal, '正在試畫…', () => AIArt.draw(slot, brief, { signal })); await AIArt.put('sample', b); putSt({ tried: brief, slot }); return '試畫好了，看看喜不喜歡'; }); };
+  const wsTry = () => { const slot = 'yo-' + nowI(), brief = st.brief; wsJob('正在試畫…', async signal => { const b = await patient(signal, '正在試畫…', () => AIArt.draw(slot, brief, { signal })); await AIArt.put('sample', b); putSt({ tried: brief, slot }); return '試畫好了，看看喜不喜歡'; }); };
   const heroRef = not => { for (const k of HERO) if (k !== not && AIArt.done(k, st)) return AIArt.blob('new:' + k) || AIArt.blob(k); };
   function wsRun(redo) { // 只畫這個範圍裡還沒畫的；每畫好一張就存起來，所以隨時停掉都能接著畫
     if (ws.busy) return; if (redo) AIArt.undo(wsSlots()); const todo = wsTodo(), list = wsPay(todo), { brief, who } = st, ref = AIArt.blob('sample'); if (!todo.length) return aiSheet();
@@ -550,7 +562,8 @@
     rshare: async () => { const t = tr('來重訓打怪手冊一起打首領，房間代碼 {0}', Online.room.code) + '\n' + location.origin + location.pathname; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast(tr('已複製，貼給朋友就可以')); } } catch (e) { if (e.name !== 'AbortError') toast(tr('代碼是 {0}', Online.room.code)); } },
     ratk: d => { if (Date.now() < cool) return; cool = Date.now() + 260; const k = G.SKILLS[d.k], g = S.game; if (!k || g.lv < k.lv) return; if (raid.free + g.energy < k.c) return toast(tr('鬥氣不夠，去練一組再回來')); const crit = S.set.auto ? ++atkN % 3 === 0 : Math.abs(aim.v - .5) <= zone() / 2, dmg = G.raidHit(S, d.k, crit), f = Math.min(raid.free, k.c); raid.free -= f; g.energy -= k.c - f; if (!Online.attack(dmg, k.c)) { raid.free += f; g.energy += k.c - f; return; } save(); buzz(crit ? [30, 30, 60] : 20); beep(crit ? 520 : 300, .12); const en = $('#ren'), ar = $('.arena'), mo = $('.arena .mon'); if (en) en.textContent = raidEn(); if (mo) { mo.classList.remove('hit'); void mo.offsetWidth; mo.classList.add('hit'); } if (ar) { const p = document.createElement('div'); p.className = 'pop'; p.textContent = crit ? tr('爆擊 {0}', dmg) : dmg; ar.append(p); setTimeout(() => p.remove(), 850); } },
     upnow: () => { raid.upd = 1; if (swr && swr.waiting) swr.waiting.postMessage('skip'); else location.reload(); }, chk: async () => { if (!swr) return toast(tr('這個開啟方式不支援自動更新')); toast(tr('正在檢查…')); try { await swr.update(); setTimeout(() => { if (!swr.waiting && !swr.installing) toast(tr('已經是最新版')); }, 1500); } catch (e) { toast(tr('檢查失敗，請確認網路')); } },
-    yo: d => { const i = +d.i, q = G.MON[i], g = S.game; if (!q || (g.round < 2 && i > g.stage)) return; sheet(q[0], `<div class="arena yo">${Art.scene(Math.floor(i / 4))}<div class="stg" style="justify-content:center">${Art.mon({ i, n: q[0], color: q[3] })}</div></div><div class="chips mt" style="gap:6px"><span class="tag">${G.REG[Math.floor(i / 4)]}</span>${i % 4 === 3 ? `<span class="tag r">${tr('首領')}</span>` : ''}<span class="tag">${tr('弱點：{0}', GROUPS[q[1]])}</span></div><p class="mt">${q[2]}</p><button class="btn w mt" data-a="close">${tr('關閉')}</button>`); },
+    warp: warpSheet, wgo: d => { if (!G.warp(S, +d.v)) return; dexW = -1; save(); close(); tab = 'fight'; render(); beep(880, .3); buzz([30, 40, 90]); toast(tr('抵達{0}', G.WORLDS[S.game.world].n)); }, dexw: d => { dexW = +d.v; render(1); },
+    yo: d => { const i = +d.i, q = G.MON[i]; if (!q || !G.seen(S, i)) return; sheet(q[0], `<div class="arena yo">${Art.scene(Math.floor(i / 4))}<div class="stg" style="justify-content:center">${Art.mon({ i, n: q[0], color: q[3] })}</div></div><div class="chips mt" style="gap:6px"><span class="tag">${G.REG[Math.floor(i / 4)]}</span>${i % 4 === 3 ? `<span class="tag r">${tr('首領')}</span>` : ''}<span class="tag">${tr('弱點：{0}', GROUPS[q[1]])}</span></div><p class="mt">${q[2]}</p><button class="btn w mt" data-a="close">${tr('關閉')}</button>`); },
     skin: skinSheet, skinv: d => { Skin.set(d.v); skinSheet(); },
     /*i18n-off*/ ai: () => { if (!ws.busy) ws.msg = ''; ws.sure = ''; aiSheet(); $('#sheet').firstElementChild.scrollTop = 0; }, wsv: d => { ws.scope = d.v; ws.msg = ''; ws.sure = ''; aiSheet(); }, wsks: () => { const k = $('#wsk').value.trim(); if (!/^[\w.\-]{20,200}$/.test(k)) return toast('金鑰格式不對，請重新複製'); AIArt.setKey(k); aiSheet(); }, wskd: () => { AIArt.setKey(''); aiSheet(); },
     wsp: d => { const v = AIArt.STYLES[d.k]; ws.jump = 1; putSt({ name: v[0], brief: v[1], points: v[2], ask: ['顏色再鮮豔一點', '線條再細一點', '不要太可愛'], msgs: [{ me: 1, t: `從「${v[0]}」開始` }, { me: 0, t: '好，先用這個當底。想改線條、顏色、光影或氣氛，直接告訴我；也可以先試畫一張看看。' }] }); aiSheet(); },

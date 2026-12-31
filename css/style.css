@@ -76,7 +76,7 @@ h1,h2,.btn,.map button,.lib button{overflow-wrap:anywhere;hyphens:auto}
 .top.mini{gap:12px}.top.mini .hero{width:52px;height:66px}.top.mini h1{font-size:20px}.top.mini .bar{height:6px}
 .lnks{margin:8px 0 -8px;gap:16px}.lnks .lnk{flex:0 1 auto}.lnks .lnk:last-child{text-align:right}
 .li{color:inherit}button.li{cursor:pointer}.li>.ic.s{color:var(--sub)}.li.got{opacity:.5}.li .dot{width:9px;height:9px;border-radius:9px;background:var(--red);flex:none}
-.stack{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:2px 16px}.stack .btn.s{flex:none}.sec+.stack{margin-top:10px}.card .chip{padding-left:11px;padding-right:11px}.card>.lnk:last-child{margin-bottom:-10px}.thin .li{min-height:46px;padding:8px 0}
+.stack{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:2px 16px}.stack .btn.s{flex:none}.sec+.stack{margin-top:10px}html .card .chip.chip{padding-left:10px;padding-right:10px}.card .chips{gap:6px}.card>.lnk:last-child{margin-bottom:-10px}.thin .li{min-height:46px;padding:8px 0}
 .li select{max-width:58%}.li input[type=date]{min-height:44px;padding:6px 10px;max-width:58%}
 .sw{appearance:none;-webkit-appearance:none;width:48px;height:28px;border-radius:28px;background:var(--line);position:relative;flex:none;margin:0;transition:background .15s;cursor:pointer}.sw:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:22px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .15s}.sw:checked{background:var(--teal)}.sw:checked:after{transform:translateX(20px)}
 .hd{gap:2px}.bk{margin:0 0 0 -12px;flex:none}.bn{font-size:22px;color:var(--ink);margin-left:4px}
@@ -86,3 +86,6 @@ h1,h2,.btn,.map button,.lib button{overflow-wrap:anywhere;hyphens:auto}
 .chips.line{flex-wrap:nowrap;overflow-x:auto;margin-left:-16px;margin-right:-16px;padding:2px 16px;scrollbar-width:none}.chips.line::-webkit-scrollbar{display:none}.chips.line .chip{flex:none}
 .stack.gear{overflow:hidden;padding-top:0;padding-bottom:0}.gear .li{box-shadow:inset 3px 0 0 var(--rc,transparent);margin:0 -16px;padding:10px 16px;width:auto}.gear .gi{border:0;background:none;padding:0;text-align:left;min-height:44px}.gear .btn{min-width:96px;line-height:1.3;padding:6px 10px}.gear small{display:block;font-weight:500;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}.gear small .ic{width:13px;height:13px;vertical-align:-2px;margin-right:1px}
 .sec>.sub{text-align:right}.tf .fig{max-height:26vh}html .plain>.card.card{border:0;padding:0;margin:0;background:none;box-shadow:none}
+/* 躍遷：世界卡片 */
+.wds{display:grid;gap:10px;margin-top:14px}.wds button{display:flex;align-items:stretch;gap:12px;padding:0;text-align:left;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;min-height:96px}.wds button:disabled{opacity:.6;cursor:default}
+.wp{position:relative;flex:0 0 124px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}.wp .mon{position:relative;width:96px;height:90px;animation:none}.wt{flex:1;min-width:0;padding:12px 12px 12px 0;align-self:center;line-height:1.45}.wt .tag{margin-left:8px}
