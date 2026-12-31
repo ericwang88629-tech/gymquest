@@ -63,7 +63,7 @@
     home: 'M3 11 L12 4 L21 11 M6 9 V20 H18 V9', book: 'M4 5 Q8 3 12 6 Q16 3 20 5 V19 Q16 17 12 20 Q8 17 4 19Z M12 6 V20', sword: 'M20 4 L9 15 M20 4 V8 L11 17 M20 4 H16 L7 13 M5 13 L11 19 M4 20 L8 16',
     gear: 'M12 3 L20 6 V12 Q19 18 12 21 Q5 18 4 12 V6Z M9 12 L11 14 L15 9', me: 'M12 4 a4 4 0 1 0 .01 0 M4 21 Q5 14 12 14 Q19 14 20 21', x: 'M6 6 L18 18 M18 6 L6 18', gold: 'M12 3 a9 9 0 1 0 .01 0 M12 8 V16 M9.5 12 H14.5',
     stone: 'M7 4 H17 L21 10 L12 21 L3 10Z M3 10 H21', essence: 'M12 2 L14.5 9.5 L22 12 L14.5 14.5 L12 22 L9.5 14.5 L2 12 L9.5 9.5Z', energy: 'M13 2 L5 14 H11 L10 22 L19 9 H13Z', snack: 'M12 7 Q6 3 4 10 Q4 18 9 21 Q12 19 15 21 Q20 18 20 10 Q18 3 12 7 M12 7 Q12 4 15 2',
-    xp: 'M5 15 L12 8 L19 15 M5 20 L12 13 L19 20', check: 'M5 12 L10 17 L19 7', moon: 'M19 14 A8 8 0 1 1 10 5 A7 7 0 0 0 19 14Z', run: 'M14 4 a1.6 1.6 0 1 0 .01 0 M7 10 L12 8 L15 12 L19 12 M12 8 L10 14 L14 17 L13 21 M10 14 L8 18 L4 18', lock: 'M6 11 H18 V20 H6Z M8.5 11 V8 a3.5 3.5 0 0 1 7 0 V11', play: 'M7 4 L20 12 L7 20Z', pause: 'M8 5 V19 M16 5 V19'
+    xp: 'M5 15 L12 8 L19 15 M5 20 L12 13 L19 20', check: 'M5 12 L10 17 L19 7', next: 'M9 5 L16 12 L9 19', down: 'M5 9 L12 16 L19 9', back: 'M15 5 L8 12 L15 19', moon: 'M19 14 A8 8 0 1 1 10 5 A7 7 0 0 0 19 14Z', run: 'M14 4 a1.6 1.6 0 1 0 .01 0 M7 10 L12 8 L15 12 L19 12 M12 8 L10 14 L14 17 L13 21 M10 14 L8 18 L4 18', lock: 'M6 11 H18 V20 H6Z M8.5 11 V8 a3.5 3.5 0 0 1 7 0 V11', play: 'M7 4 L20 12 L7 20Z', pause: 'M8 5 V19 M16 5 V19'
   };
   const ic = (k, c = '') => `<svg viewBox="0 0 24 24" class="ic ${c}" aria-hidden="true"><path d="${I[k]}"/></svg>`;
   window.Art = { RC, mon, look, hero, pet, scene, ic, _: { P, C, E, RR, G, sh, eyes, fang, hill, M, BG } };
